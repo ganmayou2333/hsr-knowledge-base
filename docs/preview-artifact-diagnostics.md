@@ -13,6 +13,10 @@ Wiki quality 的 PR 构建上传预览输入后，立即下载同一运行、PR 
 这组样本与此前 #43 中的 12 次单分支样本并非长期独立随机抽样。当前 5 秒和 10 秒等待仅是有限样本支持的折中，不保证覆盖更长故障。仍需真实运行或受控测试覆盖权限不足、服务不可用、产物真正缺失、三次均失败和摘要不匹配；不得根据成功样本声称这些负例已经验证。
 
 2026-11-27 在 Windows、Python 3.14.9 和 Git Bash 执行 `python -m unittest tools.test_preview_roundtrip_workflow -v`：测试直接读取工作流的往返校验 shell 脚本，完整包通过；下载文件缺失、文件被追加或等长篡改、相同但无效的 ZIP、包内容缺失均因对应校验失败。此测试覆盖下载完成后的比较和内容检查，不模拟 GitHub 下载动作的权限、服务错误、摘要校验或 Actions 重试调度。
+2026-11-28 执行 `python -m unittest tools.test_artifact_retry_policy -v`：23 个测试通过，其中 8 个为工作流结构检查（逐行读取 `.github/workflows/wiki-quality.yml`，不依赖 PyYAML），固定以下不变量：仅第 1、2 次下载允许 `continue-on-error`，第 3 次下载失败即任务失败；每次下载启用 `digest-mismatch: error`；决策与诊断步骤不被 `continue-on-error` 吞掉；等待时长来自策略输出而非硬编码 `sleep`；成功前必须通过 `cmp` 与包解包校验；摘要区分「首次成功」（notice）与「重试后成功」（warning）；探测列产物所需的 `actions: read` 已声明。同日用 PyYAML 解析该工作流文件，结构有效。
+
+已知限制：`actions/download-artifact` 在首次下载失败时仍会输出 `Unable to download artifact(s)` 的错误标注，即使随后重试成功。该标注由动作自身产生，工作流无法抑制；要消除它需要改用不经该动作的下载方式，这需要真实 GitHub 运行验证，本次未实施。上述单元与结构测试不模拟 GitHub 产物可见性、权限或服务错误，也不能替代真实运行。
+
 
 ## 排查步骤
 

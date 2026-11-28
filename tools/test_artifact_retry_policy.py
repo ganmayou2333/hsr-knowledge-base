@@ -1,6 +1,7 @@
 """Tests for the pure preview artifact download retry policy and its CLI."""
 import contextlib
 import io
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -235,6 +236,97 @@ class CliTests(unittest.TestCase):
         code, stdout = self.run_cli(["--attempt", "0", "--failure-text", "No artifacts found"])
         self.assertEqual(code, 2)
         self.assertIn("::error::", stdout)
+
+
+WORKFLOW_PATH = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "wiki-quality.yml"
+ATTEMPT_1 = "Download preview input for round-trip verification (attempt 1)"
+ATTEMPT_2 = "Download preview input for round-trip verification (attempt 2)"
+ATTEMPT_3 = "Final preview download (attempt 3, failure fails the job)"
+DECIDE_1 = "Decide retry after preview download attempt 1"
+DECIDE_2 = "Decide retry after preview download attempt 2"
+DIAGNOSE_3 = "Diagnose final preview download failure"
+
+
+def _step_blocks(text):
+    """Map each job step's ``name:`` to its raw text, without a YAML dependency.
+
+    Step items in wiki-quality.yml start with exactly six spaces and a dash, so a
+    line-based split is enough for these structural checks. CI does not install PyYAML.
+    """
+    blocks = {}
+    key = None
+    for line in text.splitlines():
+        if line.startswith("      - "):
+            head = line[len("      - "):]
+            key = head[len("name: "):] if head.startswith("name: ") else head
+            blocks[key] = [line]
+        elif key is not None:
+            blocks[key].append(line)
+    return {name: "\n".join(lines) for name, lines in blocks.items()}
+
+
+class WorkflowWiringTests(unittest.TestCase):
+    """Pin the download/retry invariants of wiki-quality.yml (text checks, no network)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = WORKFLOW_PATH.read_text(encoding="utf-8")
+        cls.blocks = _step_blocks(cls.text)
+
+    def block(self, name):
+        self.assertIn(name, self.blocks, f"workflow step missing: {name}")
+        return self.blocks[name]
+
+    def test_only_first_two_downloads_may_fail_and_final_download_fails_job(self):
+        self.assertIn("continue-on-error: true", self.block(ATTEMPT_1))
+        self.assertIn("continue-on-error: true", self.block(ATTEMPT_2))
+        self.assertNotIn("continue-on-error", self.block(ATTEMPT_3))
+
+    def test_every_download_enables_digest_mismatch_error(self):
+        for name in (ATTEMPT_1, ATTEMPT_2, ATTEMPT_3):
+            with self.subTest(step=name):
+                self.assertIn("digest-mismatch: error", self.block(name))
+
+    def test_retry_decisions_and_diagnosis_are_never_swallowed(self):
+        for name in (DECIDE_1, DECIDE_2, DIAGNOSE_3):
+            with self.subTest(step=name):
+                self.assertNotIn("continue-on-error", self.block(name))
+
+    def test_only_final_diagnosis_uses_diagnose_only(self):
+        self.assertIn("--diagnose-only", self.block(DIAGNOSE_3))
+        for name in (DECIDE_1, DECIDE_2):
+            with self.subTest(step=name):
+                self.assertNotIn("--diagnose-only", self.block(name))
+
+    def test_waits_come_from_policy_outputs_not_hard_coded_sleeps(self):
+        self.assertIn(
+            "WAIT_SECONDS: ${{ steps.decide_preview_attempt_1.outputs.wait_seconds }}",
+            self.block("Wait before preview download attempt 2"),
+        )
+        self.assertIn(
+            "WAIT_SECONDS: ${{ steps.decide_preview_attempt_2.outputs.wait_seconds }}",
+            self.block("Wait before final preview download attempt 3"),
+        )
+        self.assertIsNone(re.search(r"sleep\s+(5|10)\b", self.text))
+
+    def test_byte_comparison_and_package_verification_gate_success(self):
+        verify = self.block("Verify downloaded preview input")
+        self.assertIn(
+            'cmp "$RUNNER_TEMP/wiki-preview.zip" "$RUNNER_TEMP/preview-roundtrip/wiki-preview.zip"',
+            verify,
+        )
+        self.assertIn("extract_preview_zip", verify)
+        for name in ("download_preview_attempt_1", "download_preview_attempt_2", "download_preview_attempt_3"):
+            with self.subTest(step=name):
+                self.assertIn(f"steps.{name}.outcome == 'success'", verify)
+
+    def test_recovered_download_is_reported_as_warning_not_success(self):
+        summary = self.block("Summarize preview download")
+        self.assertIn("::warning::Preview download succeeded only after a retry", summary)
+        self.assertIn("::notice::Preview download succeeded on the first attempt.", summary)
+
+    def test_probe_listing_has_read_only_actions_permission(self):
+        self.assertRegex(self.text, r"(?m)^  actions: read$")
 
 
 if __name__ == "__main__":
