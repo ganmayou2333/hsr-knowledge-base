@@ -174,6 +174,7 @@
 - [多语言活动镜像对应台账（issue #35，2026-11-28）](evidence/mirror-activity-ledger-2026-11-28.md)
 - [多语言镜像标记覆盖统计（issue #35，2026-11-28）](evidence/mirror-marking-coverage-2026-11-28.md)
 - [PR 预览与合并治理现状复核（#36/#40/#41/#42，2026-11-28）](evidence/preview-status-2026-11-28.md)
+- [镜像替换台账 · issue #35（2026-11-28）](evidence/mirror-replacement-ledger-2026-11-28.md)
 
 ---
 
