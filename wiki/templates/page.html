@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}} — HSR Wiki</title>
+<link rel="stylesheet" href="{{up}}assets/style.css">
+<link rel="stylesheet" href="{{up}}templates/page.css">
+{{extra_head}}
+</head>
+<body>
+
+<header class="topbar">
+  <span class="archive-brand">星穹铁道 · 资料档案</span>
+  <button id="theme-toggle" class="theme-toggle" type="button">跟随系统</button>
+</header>
+
+<nav class="crumbs" aria-label="面包屑">{{crumbs}}</nav>
+
+<div class="page-layout">
+  <aside class="page-side" aria-label="分类导航">
+    {{sidenav}}
+  </aside>
+
+  <main class="page-main" id="content">
+    <h1 class="mv" style="--i:0">{{title}}</h1>
+
+    <p class="page-summary mv" style="--i:1">{{summary}}</p>
+
+    <div class="page-infobox mv" style="--i:1">{{infobox}}</div>
+
+    <nav class="page-toc mv" style="--i:1" aria-label="本页目录">{{toc}}</nav>
+
+    {{extra_top}}
+
+    <article class="prose mv" style="--i:2">
+      {{body}}
+    </article>
+
+    <section class="meta mv" style="--i:3" aria-label="页面信息">{{meta}}</section>
+
+    <nav class="pager" aria-label="上一页 下一页">{{pager}}</nav>
+  </main>
+</div>
+
+<footer class="site-footer">{{footer}}</footer>
+
+<script src="{{up}}assets/theme.js"></script>
+{{extra_scripts}}
+</body>
+</html>
