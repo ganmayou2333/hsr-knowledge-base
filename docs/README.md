@@ -157,9 +157,10 @@
 
 - [设计文档 · 站点视觉重构（R1）+ 角色 hero 动画（R2）](designs/site-hero.md)
 
-### 评审（1）
+### 评审（2）
 
 - [代码审查报告 · 站点视觉重构（R1）+ 角色 hero 动画（R2 / issue #13）](reviews/site-hero.md)
+- [合并治理与独立审查记录（issue #42，2026-11-28）](reviews/merge-governance-independent-review.md)
 
 ### 测试报告（1）
 
