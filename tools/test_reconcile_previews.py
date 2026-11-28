@@ -138,6 +138,43 @@ class ReconcileTests(unittest.TestCase):
             self.assertEqual(reconcile('owner/repo', self.root, self.root / 'out'), [8])
         self.assertEqual(self.staged, [(8, 20, 21)])
 
+    def test_one_unstageable_pr_does_not_block_other_previews(self):
+        # An open PR whose build artifact expired (7-day retention) must not stop
+        # every other PR from refreshing; the expired PR is simply omitted.
+        other = copy.deepcopy(PR)
+        other['number'] = 8
+        other['head']['sha'] = 'c' * 40
+        association = {'number': 8, 'head': {'sha': 'c' * 40, 'repo': {'id': 1}},
+                       'base': {'sha': BASE, 'repo': {'id': 1}}}
+        self.builds.append(dict(BUILD, id=20, head_sha='c' * 40, pull_requests=[association]))
+        self.trusted.append(dict(TRUSTED, id=21, head_sha='c' * 40, pull_requests=[association]))
+        base_api = self.api
+
+        def api(path, paginate=False):
+            if '/pulls?state=' in path:
+                return [[copy.deepcopy(PR), other]]
+            return base_api(path, paginate)
+
+        def stage(repo, number, build, destination, *, trusted_run_id):
+            if number == 7:
+                raise InvalidPreviewArtifact('PR, run, or artifact metadata is invalid, stale, or unauthorized')
+            self.staged.append((number, build, trusted_run_id))
+            Path(destination).mkdir()
+
+        with patch('tools.reconcile_previews.gh_api', side_effect=api), \
+                patch('tools.reconcile_previews.stage', side_effect=stage), \
+                patch('tools.reconcile_previews.assemble', side_effect=self.assemble):
+            self.assertEqual(reconcile('owner/repo', self.root, self.root / 'out'), [8])
+        self.assertEqual(self.staged, [(8, 20, 21)])
+
+    def test_staging_api_failure_still_aborts_without_output(self):
+        with patch('tools.reconcile_previews.gh_api', side_effect=self.api), \
+                patch('tools.reconcile_previews.stage', side_effect=subprocess.CalledProcessError(1, 'gh')), \
+                patch('tools.reconcile_previews.assemble', side_effect=self.assemble):
+            with self.assertRaises(subprocess.CalledProcessError):
+                reconcile('owner/repo', self.root, self.root / 'out')
+        self.assertFalse((self.root / 'out').exists())
+
     def test_old_base_trusted_check_is_not_selected(self):
         self.trusted[0]['pull_requests'][0]['base']['sha'] = 'c' * 40
         self.assertEqual(self.run_reconcile(), [])

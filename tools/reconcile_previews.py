@@ -146,7 +146,12 @@ def reconcile(repo, shell, destination):
                 review = snapshot(repo, number)
                 if review.get('head') != head or review.get('approved') is not True:
                     continue
-            stage(repo, number, build['id'], bundles / str(number), trusted_run_id=trusted['id'])
+            try:
+                stage(repo, number, build['id'], bundles / str(number), trusted_run_id=trusted['id'])
+            except InvalidPreviewArtifact:
+                # This PR fails closed (omitted); other PRs still refresh. API and
+                # I/O failures are not caught here and still abort the rebuild.
+                continue
         return assemble(repo, bundles, shell, destination)
 
 
