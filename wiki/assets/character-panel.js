@@ -1,8 +1,14 @@
-/* character-panel.js — 角色直达面板的**增量增强**（W-4.6-94）
+/* character-panel.js — 角色直达面板的**增量增强**（W-4.6-94 · +视图切换 / Lv.80 数值表排序）
  *
- * 静态优先：面板、筛选 chips、全部卡片均由 build_wiki.py 静态渲染 → 无 JS 也可直接点击。
- * 本脚本只做静态做不到的事：按 命途×属性×星级 叠加筛选（AND 语义），实时更新计数，一键重置。
- * 纪律：只切换 li.citem 的 hidden，**不重排 DOM**；零依赖 · 不请求网络 · 不改动任何静态内容。
+ * 静态优先：面板、筛选 chips、视图切换条、94 张卡片、Lv.80 数值表全部由 build_wiki.py 静态渲染
+ * → 无 JS 时卡片视图照常可点可用（表格保持 hidden），本脚本之外的一切不依赖 JS。
+ * 本脚本只做静态做不到的三件事：
+ *   A. 筛选 —— 命途×属性×星级 叠加（AND 语义），**同一套判定**同时作用于 li.citem 与 tr.crow；
+ *   B. 视图 —— 卡片 / 表格 两态切换，同步 hidden 与 aria-pressed；
+ *   C. 排序 —— 点 th[data-sort="num"]，按 data-v 数值排序 tbody tr.crow（稳定 · 缺值恒沉底）。
+ * 纪律：只切 hidden、只重排 tr.crow 的 DOM 顺序，**不改任何静态内容 / 不碰样式文件**；
+ *       零依赖 · 不请求网络 · ES5（var / function / 无箭头函数 / 无模板串）。
+ * 选择器全部防御性：本脚本只注入角色索引页，元素缺失即静默跳过，绝不抛错。
  */
 (function () {
   "use strict";
@@ -10,42 +16,106 @@
   var root = document.getElementById("character-panel");
   if (!root) return;
 
+  /* ---------------- 通用小工具（全部防御性） ---------------- */
+
+  function toArray(list) {
+    return Array.prototype.slice.call(list || []);
+  }
+
+  function attr(node, name) {
+    if (!node || !node.getAttribute) return "";
+    var v = node.getAttribute(name);
+    return v == null ? "" : String(v);
+  }
+
+  /* 统一开关隐藏：hidden 属性是静态 HTML 与本脚本共享的唯一契约。
+     needInline = true 的节点（ul.cgrid / table.ctable / tr.crow）可能被**作者样式**的 display
+     盖掉 UA 的 [hidden]{display:none}（.cgrid 就是 display:grid；9 列表格也很可能为了横向滚动
+     被写成 display:block），故额外补一个行内 display 兜底：隐藏时加、显示时清，绝不留残余内联样式。
+     li.citem 不补：style.css 已有 `.citem[hidden]{display:none}`（见 style.css:389），
+     而它是筛选热路径上节点最多的一类，只切属性最省。 */
+  function setHidden(node, hide, needInline) {
+    if (!node) return;
+    if (hide) node.setAttribute("hidden", "hidden");
+    else node.removeAttribute("hidden");
+    if (!needInline) return;
+    try {
+      node.style.display = hide ? "none" : "";
+    } catch (e) { /* 无 style 对象：hidden 属性已够用 */ }
+  }
+
+  function toggleClass(node, cls, on) {
+    if (!node) return;
+    try {
+      if (node.classList) {
+        if (on) node.classList.add(cls); else node.classList.remove(cls);
+        return;
+      }
+    } catch (e) { /* 退回字符串兜底 */ }
+    var cur = " " + String(node.className || "").replace(/\s+/g, " ") + " ";
+    var has = cur.indexOf(" " + cls + " ") >= 0;
+    if (on && !has) cur = cur + cls + " ";
+    if (!on && has) cur = cur.split(" " + cls + " ").join(" ");
+    node.className = cur.replace(/^\s+|\s+$/g, "");
+  }
+
+  /* ---------------- 节点（角色索引页的静态结构；任一缺失都不影响其余功能） ---------------- */
+
   var grid = root.querySelector("ul.cgrid");
-  if (!grid) return;
+  var items = grid ? toArray(grid.querySelectorAll("li.citem")) : [];
 
-  var items = Array.prototype.slice.call(grid.querySelectorAll("li.citem"));
-  if (!items.length) return;
+  var table = document.getElementById("cp-table") || root.querySelector("table.ctable");
+  var tbody = table ? table.querySelector("tbody") : null;
+  var rows = tbody ? toArray(tbody.querySelectorAll("tr.crow")) : [];
+  var sortHeads = table ? toArray(table.querySelectorAll('th[data-sort="num"]')) : [];
 
-  var chips = Array.prototype.slice.call(root.querySelectorAll("button.chip"));
+  var viewBtns = toArray(root.querySelectorAll(".cp-view"));
+
+  /* 只收集**筛选** chips：必须带 data-group。
+     .cp-view 与 #cp-reset 同样是 button.chip 却没有 data-group，若混进这个集合，
+     两套逻辑会争抢同一个 aria-pressed（点「表格」会顺带改写视图按钮的按下态），
+     这里按 DOM 契约把它们排除。 */
+  var chips = toArray(root.querySelectorAll("button.chip[data-group]"));
   var countEl = document.getElementById("cp-count");
   var reset = document.getElementById("cp-reset");
 
   /* 当前筛选状态：空串 = 该组不约束 */
   var sel = { path: "", element: "", rarity: "" };
 
+  /* ---------- A. 筛选：一套判定，卡片与表格行共用 ----------
+     li.citem 与 tr.crow 的 data-path / data-element / data-rarity 由构建脚本从同一份 items
+     逐条写出（值逐字相同），所以判定只读属性名、不区分节点类型：逻辑复用，而非抄两份。 */
+  function hit(node) {
+    for (var g in sel) {
+      if (sel[g] && attr(node, "data-" + g) !== sel[g]) return false;
+    }
+    return true;
+  }
+
   function apply() {
-    var shown = 0;
-    items.forEach(function (li) {
-      var hit = true;
-      for (var g in sel) {
-        if (sel[g] && li.getAttribute("data-" + g) !== sel[g]) {
-          hit = false;
-          break;
-        }
-      }
-      li.hidden = !hit;
-      if (hit) shown++;
-    });
-    if (countEl) countEl.textContent = "显示 " + shown + " / " + items.length;
+    var i, ok, shown = 0;
+    for (i = 0; i < items.length; i++) {
+      ok = hit(items[i]);                       /* 卡片：li.citem */
+      setHidden(items[i], !ok, false);
+      if (ok) shown++;
+    }
+    for (i = 0; i < rows.length; i++) {
+      setHidden(rows[i], !hit(rows[i]), true);  /* 表格行：同一个 hit() */
+    }
+    /* 计数只按角色数（.citem 可见数），表格行不重复计入 */
+    if (countEl && items.length) {
+      countEl.textContent = "显示 " + shown + " / " + items.length;
+    }
   }
 
   chips.forEach(function (b) {
     b.addEventListener("click", function () {
-      var g = b.getAttribute("data-group");
-      var v = b.getAttribute("data-value") || "";
+      var g = attr(b, "data-group");
+      var v = attr(b, "data-value");
+      if (!g) return;
       sel[g] = v;
       chips.forEach(function (x) {
-        if (x.getAttribute("data-group") === g) {
+        if (attr(x, "data-group") === g) {
           x.setAttribute("aria-pressed", x === b ? "true" : "false");
         }
       });
@@ -57,13 +127,112 @@
     reset.addEventListener("click", function () {
       sel = { path: "", element: "", rarity: "" };
       chips.forEach(function (b) {
-        b.setAttribute("aria-pressed",
-          (b.getAttribute("data-value") || "") === "" ? "true" : "false");
+        b.setAttribute("aria-pressed", attr(b, "data-value") === "" ? "true" : "false");
       });
       apply();
     });
   }
 
+  /* ---------- B. 视图切换：卡片 / 表格（初始态 = 卡片，与静态 HTML 一致） ---------- */
+
+  var VIEW_CARDS = "cards";
+  var VIEW_TABLE = "table";
+  var view = VIEW_CARDS;
+
+  function renderView(next) {
+    var want = next === VIEW_TABLE ? VIEW_TABLE : VIEW_CARDS;
+    if (want === VIEW_TABLE && !table) want = VIEW_CARDS;   /* 没有表格：点按钮也不白屏 */
+    view = want;
+    var tableOn = view === VIEW_TABLE;
+    setHidden(grid, tableOn, true);          /* 表格视图：收起卡片网格 */
+    setHidden(table, !tableOn, true);        /* 卡片视图：收起表格（= 静态初态） */
+    for (var i = 0; i < viewBtns.length; i++) {
+      var on = attr(viewBtns[i], "data-view") === view;
+      viewBtns[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  viewBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      renderView(attr(b, "data-view"));
+    });
+  });
+
+  /* ---------- C. 表头排序：tbody tr.crow 按 data-v 数值 ---------- */
+
+  var sortCol = null;    /* 当前排序列的 th；null = 从未排过（保持服务端顺序） */
+  var sortDesc = true;   /* 首次点击 = 降序 */
+
+  /* 取某行某列的数值。data-v 是去掉千分位的纯数字串，空串 = 缺值（单元格显示 —）。
+     返回 null 表示缺值；非数字 / 非有限值同样按缺值处理，不让 NaN 渗进比较函数。 */
+  function numAt(row, col) {
+    var cell = row && row.cells ? row.cells[col] : null;
+    var raw = attr(cell, "data-v").replace(/[\s,]/g, "");
+    if (!raw) return null;
+    var n = Number(raw);
+    return isFinite(n) ? n : null;
+  }
+
+  function colOf(th) {
+    var ci = th.cellIndex;
+    if (typeof ci === "number" && ci >= 0) return ci;
+    var sibs = th.parentNode ? toArray(th.parentNode.children) : [];
+    for (var i = 0; i < sibs.length; i++) if (sibs[i] === th) return i;
+    return -1;
+  }
+
+  function orderBy(th, desc) {
+    if (!tbody) return;
+    var col = colOf(th);
+    if (col < 0) return;
+
+    /* 稳定排序：把「排序前的 DOM 相对顺序」记为下标 i，值相等时按下标比较 →
+       相同值保持原相对顺序。基准每次排序都重新采样，所以反复点同一列只会反转数值序，
+       不会把等值行越洗越乱。 */
+    var snapshot = toArray(tbody.querySelectorAll("tr.crow"));
+    if (!snapshot.length) return;
+    var decor = [];
+    for (var i = 0; i < snapshot.length; i++) {
+      decor.push({ node: snapshot[i], v: numAt(snapshot[i], col), i: i });
+    }
+
+    decor.sort(function (a, b) {
+      var an = a.v === null, bn = b.v === null;
+      /* 缺值恒沉底且与升降序无关；两者都缺 → 保持原相对顺序 */
+      if (an || bn) return an && bn ? (a.i - b.i) : (an ? 1 : -1);
+      if (a.v !== b.v) return desc ? (b.v - a.v) : (a.v - b.v);
+      return a.i - b.i;                 /* 等值：稳定 tiebreak */
+    });
+
+    /* 一次性落盘：fragment 里已按目标顺序排好，append 只移动 tr.crow（被筛掉的行一并带上），
+       tbody 里若还有非 .crow 节点则原位不动。 */
+    var frag = document.createDocumentFragment();
+    for (var k = 0; k < decor.length; k++) frag.appendChild(decor[k].node);
+    tbody.appendChild(frag);
+  }
+
+  function paintSort(th, desc) {
+    for (var i = 0; i < sortHeads.length; i++) {
+      var h = sortHeads[i];
+      var on = h === th;
+      h.setAttribute("aria-sort", on ? (desc ? "descending" : "ascending") : "none");
+      toggleClass(h, "is-sorted", on);
+    }
+  }
+
+  sortHeads.forEach(function (th) {
+    th.addEventListener("click", function () {
+      var again = th === sortCol;
+      var desc = again ? !sortDesc : true;   /* 同列再点 → 反转；新列首次 → 降序 */
+      sortCol = th;
+      sortDesc = desc;
+      orderBy(th, desc);
+      paintSort(th, desc);
+    });
+  });
+
+  /* ---------------- 初始态：卡片视图（与静态 HTML 完全对齐）+ 全量显示 ---------------- */
+  renderView(VIEW_CARDS);
   apply();
 })();
 

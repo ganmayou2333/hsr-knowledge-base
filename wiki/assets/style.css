@@ -32,7 +32,7 @@ body{
 .crumbs a{color:var(--accent);text-decoration:none}
 /* 标题：只用字号与字重 */
 h1{font-size:40px;line-height:1.15;font-weight:700;margin:0 0 8px;padding-bottom:16px;border-bottom:4px solid var(--ink)}
-h2{font-size:26px;font-weight:700;line-height:1.2;margin:48px 0 16px;padding-left:0;border-left:none}
+h2{font-size:26px;font-weight:700;line-height:1.2;margin:48px 0 16px;padding-left:var(--sp-3);border-left:3px solid var(--ui-hi)}
 h3{font-size:19px;font-weight:500;line-height:1.3;margin:32px 0 8px}
 p{margin:0 0 16px}
 /* 表格：细线，无斑马纹 */
@@ -180,8 +180,10 @@ table thead th{position:sticky;top:var(--ui-topbar-h);z-index:1;background:var(-
 }
 @media print{.page-toc{display:none}}
 
-/* ===== W-4.6-85 剧情时间线（数据源 zh_cn/quest/主线任务.md · 只在剧情索引页出现） =====
-   瑞士风：直角、细线、唯一强调色、8px 栅格；动效只用 transform/opacity。 */
+/* ===== W-4.6-85 剧情时间线（命路歧图式区域路线图 · 数据源 zh_cn/quest/主线任务.md · 只在剧情索引页出现） =====
+   瑞士风：直角、细线、唯一强调色、8px 栅格；动效只用 transform/opacity。
+   叠层关系：.ta-lane::before 纵向主干线（z0）＜ .ta-lane-body（z1）＜ .ta-lane-dot 菱形结点（z2，--bg 填充压住线头）；
+   枝条：.ta-branches 左侧 1px 虚线脊 = 主干卡 3px 强调竖条的下延，.ta-branch::before 是横跨栅格缝的虚线 stub。 */
 .timeline{margin:0 0 48px;padding:0 0 16px;border-bottom:1px solid var(--line)}
 .timeline .tl-h2{font-size:22px;margin:0 0 8px}
 .tl-note{font-size:13px;color:var(--muted);margin:0 0 24px}
@@ -193,36 +195,79 @@ table thead th{position:sticky;top:var(--ui-topbar-h);z-index:1;background:var(-
 .tl-filters button:hover{border-color:var(--ink)}
 .tl-filters button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
 .tl-count{font-size:13px;color:var(--muted);margin:0 0 16px;min-height:1em}
-.tl{list-style:none;margin:0;padding:0 0 0 24px;border-left:1px solid var(--line)}
-.tl-item{position:relative;display:grid;grid-template-columns:96px 104px minmax(0,1fr);
-  gap:0 16px;padding:0 0 24px}
-.tl-item::before{content:"";position:absolute;left:-28px;top:8px;width:9px;height:9px;background:var(--accent)}
-.tl-item[hidden]{display:none}
-.tl-ver{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
-.tl-date{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.tl-body{min-width:0}
-.tl-title{font-weight:700}
 .tl-sep{color:var(--muted);font-weight:400}
-.tl-name{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+/* —— 区域列表 + 纵向主干线（.ta-lane::before 串起 6 个区域；首块上端、末块下端收口） —— */
+.ta-map{list-style:none;margin:0;padding:0}
+.ta-lane{position:relative;min-width:0;padding:0 0 32px 32px}
+.ta-lane::before{content:"";position:absolute;left:11px;top:0;bottom:0;width:1px;
+  background:var(--line);z-index:0}
+.ta-lane:first-child::before{top:10px}
+.ta-lane:last-child::before{bottom:calc(100% - 11px)}
+.ta-lane:only-child::before{content:none}
+.ta-lane-dot{position:absolute;left:7px;top:6px;width:9px;height:9px;
+  border:1px solid var(--accent);background:var(--bg);transform:rotate(45deg);z-index:2}
+.ta-lane-body{position:relative;z-index:1;min-width:0;overflow-wrap:anywhere}
+.ta-region{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin:0 0 8px;
+  font-size:13px;font-weight:700;line-height:20px;letter-spacing:.06em;color:var(--accent)}
+.ta-region-ver{font-size:11px;font-weight:400;letter-spacing:0;color:var(--muted);
+  font-variant-numeric:tabular-nums}
+/* —— 横排主干结点 —— */
+.ta-chain{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 16px;
+  list-style:none;margin:0;padding:0}
+.ta-chain>.ta-node{flex:1 1 320px;min-width:0;max-width:560px}
+.ta-node{position:relative;min-width:0;overflow-wrap:anywhere}
+.ta-node[hidden]{display:none}
+.ta-card{display:block;padding:10px 12px;border:1px solid var(--line);background:var(--bg);
+  color:var(--ink);text-decoration:none;
+  transition:border-color .3s cubic-bezier(.32,.72,0,1),transform .3s cubic-bezier(.32,.72,0,1)}
+.ta-card:hover,.ta-card:focus-visible{border-color:var(--accent);transform:translateY(-1px);
+  text-decoration:none}
+.ta-trunk>.ta-card{border-left:3px solid var(--accent);padding-left:10px}
+.ta-ver{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;
+  color:var(--accent);font-variant-numeric:tabular-nums}
+.ta-title-main{display:block;margin-top:2px;font-size:14px;font-weight:700;line-height:1.5}
+.ta-date{display:block;margin-top:4px;font-size:12px;color:var(--muted);
+  font-variant-numeric:tabular-nums}
+.ta-tag{display:inline-block;margin-top:8px;padding:1px 6px;border:1px solid var(--line);
+  font-size:11px;letter-spacing:.04em;color:var(--muted)}
+.ta-name{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+/* —— 枝条：左侧 1px 虚线脊 + 每枝一段横向虚线 stub（8–12px） —— */
+.ta-branches{position:relative;display:flex;flex-direction:column;gap:8px;
+  list-style:none;margin:8px 0 0 1px;padding:0 0 0 16px;border-left:1px dashed var(--line)}
+.ta-branches>.ta-branch{position:relative;flex:0 0 auto;width:100%;min-width:0}
+.ta-branch::before{content:"";position:absolute;left:-16px;top:17px;width:12px;
+  border-top:1px dashed var(--line)}
+.ta-branches .ta-card{padding:8px 10px}
+.ta-branches .ta-ver{font-size:11px}
+.ta-branches .ta-title-main{font-size:13px}
 .tl-sub{margin-top:8px}
 .tl-sub summary{cursor:pointer;font-size:13px;color:var(--accent)}
 .tl-sublist{margin:8px 0 0;padding-left:20px;font-size:14px}
 .tl-sublist li{padding:2px 0}
-/* 时间线节点错峰入场（纯 transform/opacity；reduced-motion 下由下方规则关闭） */
+/* 结点错峰入场（纯 transform/opacity；--i 由 .ta-lane 的内联样式继承下来；reduced-motion 下由下方规则关闭） */
 @keyframes tlIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.timeline .tl-item{animation:tlIn .5s cubic-bezier(.32,.72,0,1) both;animation-delay:calc(var(--i,0)*30ms)}
-@media(max-width:640px){
-  .tl{padding-left:16px}
-  .tl-item{grid-template-columns:minmax(0,1fr);gap:0}
-  .tl-item::before{left:-20px;top:7px}
-  .tl-date{margin:2px 0 6px}
+.timeline .ta-node{animation:tlIn .5s cubic-bezier(.32,.72,0,1) both;animation-delay:calc(var(--i,0)*30ms)}
+@media(max-width:720px){
+  .ta-lane{padding:0 0 24px 24px}
+  .ta-lane::before{left:7px}
+  .ta-lane-dot{left:3px}
+  .ta-chain{flex-direction:column;align-items:stretch;gap:8px}
+  .ta-chain>.ta-node{flex:0 0 auto;width:100%;max-width:none}
+  .ta-branches{padding-left:14px}
+  .ta-branch::before{left:-14px;width:10px}
 }
 @media print{
   .tl-filters,.tl-count,.tl-sub{display:none}
-  .timeline .tl-item{animation:none}
-  .tl-item{grid-template-columns:80px minmax(0,1fr)}
+  .timeline .ta-node{animation:none}
+  .timeline .ta-lane::before{animation:none}
+  .ta-card{transition:none}
+  .ta-lane,.ta-node{break-inside:avoid}
 }
-@media(prefers-reduced-motion:reduce){.timeline .tl-item{animation:none}}
+@media(prefers-reduced-motion:reduce){
+  .timeline .ta-node{animation:none}
+  .timeline .ta-lane::before{animation:none}
+  .ta-card{transition:none}
+}
 
 /* ===== W-4.6-85b 全站动效（推荐套 6 项） =====
    纪律：只用 transform / opacity / 颜色；不引 shadow / gradient / radius（verify_site [5] 断言）。
@@ -233,24 +278,24 @@ table thead th{position:sticky;top:var(--ui-topbar-h);z-index:1;background:var(-
   .mv{animation:riseIn .6s cubic-bezier(.32,.72,0,1) both;animation-delay:calc(var(--i,0)*60ms)}
 }
 
-/* ② 时间线竖轴生长 + 节点落位（节点动画在 .tl-item 上，见上） */
-@media (prefers-reduced-motion: no-preference){
+/* ② 区域主干线生长（各块 ::before 依次 scaleY 展开，视觉上是一条线自首块向下贯通；结点错峰见上。
+      限定 screen：打印时直接给终态，避免秒出图时线还在 scaleY(0)） */
+@media screen and (prefers-reduced-motion: no-preference){
   @keyframes axisGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-  .timeline .tl{position:relative}
-  .timeline .tl::before{content:"";position:absolute;left:-1px;top:0;bottom:0;width:1px;
-    background:var(--accent);transform-origin:top;
-    animation:axisGrow 1s cubic-bezier(.32,.72,0,1) both}
+  .timeline .ta-lane::before{transform-origin:top;
+    animation:axisGrow .9s cubic-bezier(.32,.72,0,1) both;
+    animation-delay:calc(var(--i,0)*60ms)}
 }
 
 /* ③ 链接 hover：下划线从左展开（只给短链接，避免正文长链接跨行时错位） */
-.crumbs a,.pager a,.results a,.sidenav a,.tl-title{position:relative;text-decoration:none}
-.crumbs a::after,.pager a::after,.results a::after,.sidenav a::after,.tl-title::after{
+.crumbs a,.pager a,.results a,.sidenav a{position:relative;text-decoration:none}
+.crumbs a::after,.pager a::after,.results a::after,.sidenav a::after{
   content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:var(--accent);
   transform:scaleX(0);transform-origin:left;
   transition:transform .28s cubic-bezier(.32,.72,0,1)}
 .crumbs a:hover::after,.pager a:hover::after,.results a:hover::after,
-.sidenav a:hover::after,.tl-title:hover::after{transform:scaleX(1)}
-.crumbs a:hover,.pager a:hover,.results a:hover,.sidenav a:hover,.tl-title:hover{text-decoration:none}
+.sidenav a:hover::after{transform:scaleX(1)}
+.crumbs a:hover,.pager a:hover,.results a:hover,.sidenav a:hover{text-decoration:none}
 .sidenav li.cur a::after{bottom:-4px}
 
 /* ④ 按钮按下微反馈（120ms） */
@@ -400,6 +445,14 @@ body,.sidenav,.meta,blockquote,table th,.missing-note{
   --ui-ink:#0E1319; --ui-ink-2:#3A4453; --ui-mute:#55606F;
   --ui-hi:#0A6E8C; --ui-hi-2:#A9DCEE;
   --ui-danger:#B3121F;
+  /* 属性识别色（7）：只作「识别码」用，不做装饰；亮色面板上均 ≥4.5:1 */
+  --el-physical:#5C5F66; --el-fire:#C2410C; --el-ice:#0E7490;
+  --el-lightning:#7E22CE; --el-wind:#15803D; --el-quantum:#4338CA;
+  --el-imaginary:#A16207;
+  /* 命途识别色（9）：同上；消费方见文件末 §2.10（.ctag-path / .chip 左色块 / .citem 顶线） */
+  --path-destruction:#991B1B; --path-hunt:#166534; --path-erudition:#854D0E;
+  --path-harmony:#6B21A8; --path-nihility:#3F3F46; --path-preservation:#B45309;
+  --path-abundance:#0F766E; --path-remembrance:#1D4ED8; --path-elation:#BE185D;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -409,6 +462,14 @@ body,.sidenav,.meta,blockquote,table th,.missing-note{
     --ui-ink:#E6ECF5; --ui-ink-2:#B4BFD0; --ui-mute:#7C8798;
     --ui-hi:#6FE3FF; --ui-hi-2:#1E4C60;
     --ui-danger:#FF5D5D;
+    /* 属性识别色（暗） */
+    --el-physical:#C9CDD4; --el-fire:#FF8A5B; --el-ice:#67D8F0;
+    --el-lightning:#C79BFF; --el-wind:#7FE0A0; --el-quantum:#9A9BFF;
+    --el-imaginary:#F5C451;
+    /* 命途识别色（暗） */
+    --path-destruction:#FF8B84; --path-hunt:#86E3A8; --path-erudition:#E8C86A;
+    --path-harmony:#CBA6FF; --path-nihility:#B4BFD0; --path-preservation:#F5B172;
+    --path-abundance:#5EEAD4; --path-remembrance:#8FB9FF; --path-elation:#FF9DC0;
   }
 }
 /* 手动主题（优先级高于系统偏好；与 style.css:11-13 同构，theme.js 三态切换零改动） */
@@ -419,6 +480,14 @@ body,.sidenav,.meta,blockquote,table th,.missing-note{
   --ui-ink:#0E1319; --ui-ink-2:#3A4453; --ui-mute:#55606F;
   --ui-hi:#0A6E8C; --ui-hi-2:#A9DCEE;
   --ui-danger:#B3121F;
+  /* 属性识别色（7）：只作「识别码」用，不做装饰；亮色面板上均 ≥4.5:1 */
+  --el-physical:#5C5F66; --el-fire:#C2410C; --el-ice:#0E7490;
+  --el-lightning:#7E22CE; --el-wind:#15803D; --el-quantum:#4338CA;
+  --el-imaginary:#A16207;
+  /* 命途识别色（9）：同上；消费方见文件末 §2.10（.ctag-path / .chip 左色块 / .citem 顶线） */
+  --path-destruction:#991B1B; --path-hunt:#166534; --path-erudition:#854D0E;
+  --path-harmony:#6B21A8; --path-nihility:#3F3F46; --path-preservation:#B45309;
+  --path-abundance:#0F766E; --path-remembrance:#1D4ED8; --path-elation:#BE185D;
 }
 :root[data-theme="dark"]{
   --ui-bg:#06080C; --ui-panel:#0C1117; --ui-panel-2:#121926;
@@ -427,6 +496,14 @@ body,.sidenav,.meta,blockquote,table th,.missing-note{
   --ui-ink:#E6ECF5; --ui-ink-2:#B4BFD0; --ui-mute:#7C8798;
   --ui-hi:#6FE3FF; --ui-hi-2:#1E4C60;
   --ui-danger:#FF5D5D;
+  /* 属性识别色（暗） */
+  --el-physical:#C9CDD4; --el-fire:#FF8A5B; --el-ice:#67D8F0;
+  --el-lightning:#C79BFF; --el-wind:#7FE0A0; --el-quantum:#9A9BFF;
+  --el-imaginary:#F5C451;
+  /* 命途识别色（暗） */
+  --path-destruction:#FF8B84; --path-hunt:#86E3A8; --path-erudition:#E8C86A;
+  --path-harmony:#CBA6FF; --path-nihility:#B4BFD0; --path-preservation:#F5B172;
+  --path-abundance:#5EEAD4; --path-remembrance:#8FB9FF; --path-elation:#FF9DC0;
 }
 
 /* ---------------- §1.2-§1.4 几何 / 字号 / 动效 / 纹理（与主题无关） ---------------- */
@@ -508,7 +585,38 @@ body{background:var(--ui-bg);color:var(--ui-ink)}
 .sidenav li{padding:3px 0;font-size:var(--fs-2)}
 .sidenav-aux{margin-top:var(--sp-2);padding-top:var(--sp-2);
   border-top:var(--ui-hair) solid var(--ui-line)}
-.sidenav li a{display:block}
+.sidenav li a{display:block;color:var(--ui-ink-2)}
+.sidenav li.cur a{color:var(--accent)}
+.sidenav .sidenav-aux a{color:var(--ui-mute)}
+
+/* ---------------- §2.2b 宽屏：<details> 摊平为 BWIKI 式横向分类导航条 ----------------
+   结构不可改（一列 <details><ul> + <ul class="sidenav-aux">），纯 CSS 重排：
+   .sidenav 变 flex 横条，<details> 自身留在流里（不用 display:contents，兼容面更大），
+   summary 在宽屏隐藏、ul 横向排开；≤640px 由既有折叠段接管（见文件上方 §小屏）。
+   本条用 @media screen 限定：打印段必须继续隐藏 .sidenav（style.css 打印块）。 */
+@media screen and (min-width:720px){
+  .sidenav{display:flex;flex-wrap:wrap;align-items:stretch;margin:0 0 var(--sp-5);
+    padding:0;border:0;border-bottom:var(--ui-hair) solid var(--ui-line);background:transparent}
+  .sidenav > details{display:flex;flex:1 1 auto;min-width:0;margin:0}
+  .sidenav > details > summary{display:none}
+  .sidenav details > ul{display:flex;flex-wrap:wrap;flex:1 1 auto;align-items:stretch;
+    margin:0;padding:0;min-width:0}
+  .sidenav li{padding:0;font-size:var(--fs-1);line-height:1.2}
+  .sidenav li + li{border-left:var(--ui-hair) solid var(--ui-line)}
+  .sidenav li > a{display:block;padding:10px 13px;white-space:nowrap;letter-spacing:.02em;
+    color:var(--ui-ink-2)}
+  .sidenav li > a:hover{color:var(--ui-ink)}
+  /* 当前分类：强调色文字 + 底部 2px 强调线（复用 §③ 的 a::after 下划线，改为常显） */
+  .sidenav li.cur > a{margin-left:0;padding-left:13px;background:transparent;
+    color:var(--accent);font-weight:700}
+  .sidenav li.cur > a::before{display:none}
+  .sidenav li.cur > a::after{left:0;right:0;bottom:0;height:var(--ui-hair-2);
+    background:var(--accent);transform:scaleX(1)}
+  .sidenav > .sidenav-aux{display:flex;flex-wrap:wrap;align-items:stretch;
+    margin:0 0 0 auto;padding:0;border-top:0}
+  .sidenav > .sidenav-aux li{font-size:var(--fs-0);letter-spacing:var(--ui-track)}
+  .sidenav > .sidenav-aux li > a{padding:11px 12px}
+}
 
 /* ---------------- §2.3 面包屑 .crumbs（分隔符与类名冻结，只改颜色/字号/线宽） ---------------- */
 .crumbs{font-size:var(--fs-1);color:var(--ui-mute);margin-bottom:var(--sp-5);
@@ -747,4 +855,148 @@ hr{border:0;border-top:var(--ui-hair) solid var(--ui-line);margin:var(--sp-6) 0}
   .cat::before,.cat::after,.quick-a::before,.quick-a::after,
   .dash-cell::before,.dash-cell::after,.ccard::before,.ccard::after,
   .chip::before,.chip::after{background:transparent}
+}
+
+/* ===================================================================
+   §2.10 角色识别色落地：详情信息卡 .cinfo + 角色筛选区 .chip / .citem
+   -------------------------------------------------------------------
+   目标：逼近 BWIKI（wiki.biligame.com/sr/角色筛选）「颜色即识别」的信息密度，
+   且在视觉六禁内完成（本段不含圆角 / 投影 / 渐变 / 外链）：
+     ① 属性 → 卡片顶部 2px 识别线（.citem）；
+     ② 命途 / 属性 → 筛选 chip 左侧 3px 色块（.chip[data-group]）；
+     ③ 详情信息卡 → 左侧 3px 属性色竖条 + 名称★ + 命途/属性描边小标签 + 紧凑字段表。
+   颜色值不在本段重复硬编码：令牌统一在 §1.1（style.css:441-507）定义，
+   本段只把中文取值映射成局部变量 --el / --path，供下面所有规则复用。
+   三层兜底：暗色由 §1.1 的暗色令牌整套接管（本段零新增颜色值）；打印见 §2.10.5；
+   本段不新增任何动画与过渡，prefers-reduced-motion 由 style.css:128 的全局规则覆盖。
+   叠层纪律（改本段前必读）：
+     · .ccard / .chip / .cat / .quick-a 的「面」画在 ::before（描边层）+ ::after（面板层）上。
+       这里的识别色一律落在**元素自身的边框**上，不覆盖任何伪元素背景，所以
+       hover→var(--ui-hi)、选中→aria-pressed 的既有行为逐字节不变；
+     · .citem[hidden]{display:none}（style.css:389）是 character-panel.js（:36 设 li.hidden）
+       的筛选依赖，本段不新增任何影响 hidden 的规则；
+     · 面板筛选只认 data-group / data-value / aria-pressed，零新增类名、零 HTML 改动。
+   =================================================================== */
+
+/* ---------------- §2.10.1 中文取值 → 局部变量 --el / --path ----------------
+   一个取值只映射一次；自定义属性随 DOM 继承，子元素（.ctag-* 等）直接读取。
+   未映射时（如 chip 的「全部」，data-value="")，规则里的 var() 兜底走 --ui-line。 */
+.citem[data-element="物理"],.cinfo[data-element="物理"],
+.chip[data-group="element"][data-value="物理"]{--el:var(--el-physical)}
+.citem[data-element="火"],.cinfo[data-element="火"],
+.chip[data-group="element"][data-value="火"]{--el:var(--el-fire)}
+.citem[data-element="冰"],.cinfo[data-element="冰"],
+.chip[data-group="element"][data-value="冰"]{--el:var(--el-ice)}
+.citem[data-element="雷"],.cinfo[data-element="雷"],
+.chip[data-group="element"][data-value="雷"]{--el:var(--el-lightning)}
+.citem[data-element="风"],.cinfo[data-element="风"],
+.chip[data-group="element"][data-value="风"]{--el:var(--el-wind)}
+.citem[data-element="量子"],.cinfo[data-element="量子"],
+.chip[data-group="element"][data-value="量子"]{--el:var(--el-quantum)}
+.citem[data-element="虚数"],.cinfo[data-element="虚数"],
+.chip[data-group="element"][data-value="虚数"]{--el:var(--el-imaginary)}
+.citem[data-path="毁灭"],.cinfo[data-path="毁灭"],
+.chip[data-group="path"][data-value="毁灭"]{--path:var(--path-destruction)}
+.citem[data-path="巡猎"],.cinfo[data-path="巡猎"],
+.chip[data-group="path"][data-value="巡猎"]{--path:var(--path-hunt)}
+.citem[data-path="智识"],.cinfo[data-path="智识"],
+.chip[data-group="path"][data-value="智识"]{--path:var(--path-erudition)}
+.citem[data-path="同谐"],.cinfo[data-path="同谐"],
+.chip[data-group="path"][data-value="同谐"]{--path:var(--path-harmony)}
+.citem[data-path="虚无"],.cinfo[data-path="虚无"],
+.chip[data-group="path"][data-value="虚无"]{--path:var(--path-nihility)}
+.citem[data-path="存护"],.cinfo[data-path="存护"],
+.chip[data-group="path"][data-value="存护"]{--path:var(--path-preservation)}
+.citem[data-path="丰饶"],.cinfo[data-path="丰饶"],
+.chip[data-group="path"][data-value="丰饶"]{--path:var(--path-abundance)}
+.citem[data-path="记忆"],.cinfo[data-path="记忆"],
+.chip[data-group="path"][data-value="记忆"]{--path:var(--path-remembrance)}
+.citem[data-path="欢愉"],.cinfo[data-path="欢愉"],
+.chip[data-group="path"][data-value="欢愉"]{--path:var(--path-elation)}
+
+/* ---------------- §2.10.2 详情页信息卡 .cinfo（BWIKI 页顶那块） ----------------
+   横向：左侧 96px 直角头像（1px 细框），右侧 名称★ / 标签 / 字段行 / 基础属性速览。
+   左缘 3px 属性色竖条 = BWIKI 那种「不看文字先看颜色」的识别位。
+   ≤640px 改纵向堆叠（§2.10.4）。 */
+.cinfo{--el-bar:3px;display:flex;align-items:flex-start;gap:var(--sp-4);
+  max-width:760px;margin:0 0 var(--sp-6);
+  padding:var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-4) - var(--el-bar));
+  border:var(--ui-hair) solid var(--ui-line);
+  border-left:var(--el-bar) solid var(--el,var(--ui-line));
+  background:var(--ui-panel);color:var(--ui-ink)}
+.cinfo-figure{flex:none;line-height:0}
+.cinfo-figure .cinfo-av{display:block;width:96px;height:96px;object-fit:contain;
+  border:var(--ui-hair) solid var(--ui-line)}
+/* 200×280 立绘（.cinfo-portrait）：比头像大一档，BWIKI 式「立绘压住信息卡」 */
+.cinfo-figure .cinfo-portrait{width:120px;height:168px}
+.cinfo-main{flex:1 1 auto;min-width:0}
+.cinfo-name-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2);margin:0}
+.cinfo-name{font-size:var(--fs-5);font-weight:700;line-height:1.15;letter-spacing:.01em}
+/* ★ 只上色，不新增内容：属性色优先，缺 data-element 时退回冷色强调 */
+.cinfo-stars{font-size:var(--fs-2);line-height:1.4;letter-spacing:.06em;
+  color:var(--el,var(--ui-hi));font-variant-numeric:tabular-nums}
+.cinfo-tags{display:flex;flex-wrap:wrap;gap:6px;margin:var(--sp-2) 0 0}
+/* 细边小标签：直角、1px；命途读 --path，属性读 --el，星级中性 */
+.ctag{display:inline-block;padding:0 8px;border:var(--ui-hair) solid var(--ui-line);
+  font-size:var(--fs-0);line-height:1.7;letter-spacing:.02em;
+  color:var(--ui-ink-2);white-space:nowrap}
+.ctag-path{border-color:var(--path,var(--ui-line));color:var(--path,var(--ui-ink-2))}
+.ctag-el{border-color:var(--el,var(--ui-line));color:var(--el,var(--ui-ink-2))}
+.ctag-rar{border-color:var(--ui-line-2);color:var(--ui-mute)}
+/* 字段行 / 属性速览：<dl> 直接两列（<div> 用 display:contents 把 dt/dd 提到同一网格，
+   列宽才跨行对齐）；行间 1px 细线，数值 tabular-nums */
+.cinfo-rows,.cinfo-stats{display:grid;grid-template-columns:minmax(4.5em,auto) 1fr;
+  margin:var(--sp-3) 0 0;font-size:var(--fs-1);
+  border-top:var(--ui-hair) solid var(--ui-line);
+  border-bottom:var(--ui-hair) solid var(--ui-line)}
+.cinfo-rows>div,.cinfo-stats>div{display:contents}
+.cinfo-rows dt,.cinfo-stats dt,.cinfo-rows dd,.cinfo-stats dd{margin:0;padding:4px var(--sp-3)}
+.cinfo-rows dt,.cinfo-stats dt{color:var(--ui-mute);white-space:nowrap;
+  border-right:var(--ui-hair) solid var(--ui-line)}
+.cinfo-rows dd,.cinfo-stats dd{font-variant-numeric:tabular-nums}
+.cinfo-rows>div+div>dt,.cinfo-rows>div+div>dd,
+.cinfo-stats>div+div>dt,.cinfo-stats>div+div>dd{border-top:var(--ui-hair) solid var(--ui-line)}
+
+/* ---------------- §2.10.3 筛选区：chip 左侧 3px 识别色块 + 计数 ----------------
+   只加「要素自身的左边框」，::before/::after 的双层切角描边完全不动；
+   左边框 3px 由 padding-left 12→9 抵消，字符基线位置与改动前一致。 */
+/* 属性 chip 读 --el，命途 chip 读 --path（两者只会命中一个），都未命中则是中性的「全部」 */
+.chip[data-group]{--el-bar:3px;
+  border-left:var(--el-bar) solid var(--el,var(--path,var(--ui-line)));
+  padding-left:calc(var(--sp-3) - var(--el-bar))}
+.chip-n{margin-left:6px;font-size:var(--fs-micro);color:var(--ui-mute);
+  letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"] .chip-n{color:var(--ui-ink)}
+
+/* ---------------- §2.10.3b 卡片属性识别线 ----------------
+   2px 顶线落在 li.citem 自身边框上：不碰 .ccard 的双层假框，
+   因此 hover 时 .ccard::before 变 --ui-hi 的既有反馈保持不变。 */
+.citem{border-top:2px solid var(--el,var(--ui-line))}
+
+/* ---------------- §2.10.4 窄屏：信息卡纵向堆叠 ----------------
+   注意：小屏 .sidenav 限高段（style.css:145）的「紧邻形状」被 tools/verify_site.py
+   的 [11] 正则依赖，故本段**另起**媒体查询，不与那一段合并。 */
+@media (max-width:640px){
+  .cinfo{flex-direction:column;gap:var(--sp-3);max-width:none;
+    padding:var(--sp-3) var(--sp-3) var(--sp-3) calc(var(--sp-3) - var(--el-bar))}
+  .cinfo-name{font-size:var(--fs-4)}
+  .cinfo-figure .cinfo-av{width:72px;height:72px}
+  .cinfo-figure .cinfo-portrait{width:96px;height:134px}
+  .cinfo-rows dt,.cinfo-stats dt,.cinfo-rows dd,.cinfo-stats dd{padding:4px var(--sp-2)}
+  .chip-n{margin-left:4px}
+}
+
+/* ---------------- §2.10.5 打印：识别色退回黑白，结构（竖条/线/标签框）保留 ---------------- */
+@media print{
+  .cinfo{border-color:#000;border-left-color:#000;background:transparent;
+    max-width:none;break-inside:avoid}
+  .cinfo-name,.cinfo-stars,.cinfo-rows dd,.cinfo-stats dd{color:#000}
+  .cinfo-figure .cinfo-av{border-color:#000}
+  .ctag{border-color:#000;color:#000}
+  .cinfo-rows,.cinfo-stats,
+  .cinfo-rows dt,.cinfo-stats dt,.cinfo-rows>div+div>dt,.cinfo-rows>div+div>dd,
+  .cinfo-stats>div+div>dt,.cinfo-stats>div+div>dd{border-color:#000}
+  .citem{border-top-color:#000}
+  .chip[data-group]{border-left-color:#000}
+  .chip-n{color:#000}
 }

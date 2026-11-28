@@ -315,20 +315,24 @@ def check_missing_links(files):
 
 
 # ---------------- [9] 表格结构 ----------------
+# 容忍可选的 <caption>：按 HTML 规范 caption 必须是 table 的第一个子元素，
+# 因此「table → caption → thead」是合法且更可访问的写法（角色索引页的 Lv.80 数值表即如此）。
+# 判定口径不变：每个 table 之后仍必须出现 thead，只是允许在两者之间夹一层 caption。
+_CAPTION = r"(?:<caption[^>]*>[^<]*(?:<[^>]+>[^<]*)*</caption>\s*)?"
 def check_tables(files):
     table_n = thead_n = follow_n = 0
     for f in files:
         s = read(f)
         table_n += len(re.findall(r"<table[ >]", s))
         thead_n += len(re.findall(r"<thead", s))
-        follow_n += len(re.findall(r"<\s*table[^>]*>\s*<\s*thead", s))
+        follow_n += len(re.findall(r"<\s*table[^>]*>\s*" + _CAPTION + r"<\s*thead", s))
     eq = (table_n == thead_n and table_n > 0)
-    print("[9] 表格结构: table=%d thead=%d 紧跟thead=%d (table==thead>0=%s 紧跟==table=%s)"
+    print("[9] 表格结构: table=%d thead=%d 紧跟thead=%d (table==thead>0=%s 紧跟==table=%s；允许可插 caption)"
           % (table_n, thead_n, follow_n, eq, follow_n == table_n))
     if not eq:
         fail(9, "table(%d) 与 thead(%d) 数量不一致或为 0" % (table_n, thead_n))
     if follow_n != table_n:
-        fail(9, "<table> 之后紧跟 <thead> 仅 %d/%d（应全部紧跟）" % (follow_n, table_n))
+        fail(9, "<table> 之后紧跟 <thead>（可隔 caption）仅 %d/%d（应全部紧跟）" % (follow_n, table_n))
 
 
 # ---------------- [10] 首页可访问名称 ----------------
@@ -395,9 +399,10 @@ def check_print():
         fail(12, "@media print 块内缺 display:none（未隐藏界面元素）")
 
 
-# ---------------- [13] 剧情时间线（W-4.6-85） ----------------
+# ---------------- [13] 剧情时间线 · 命路歧图式区域路线图（W-4.6-85） ----------------
 def check_timeline(files):
-    """只在剧情索引页出现；数据文件结构正确；版本轴按官方顺序；无外部资源。"""
+    """只在剧情索引页出现；数据文件结构正确；区域分块 / 主干+枝条结构完整；
+    版本轴按官方顺序；无外部资源。"""
     timeline_js = WIKI / "assets" / "timeline.js"
     data_js = DATA / "timeline.js"
     index_quest = PAGES / "quest" / "索引.html"
@@ -424,20 +429,49 @@ def check_timeline(files):
     dated = [u for u in units if u.get("start")]
     anchors = [u for u in units if u.get("anchor")]
 
+    # 数据层：区域分块 / 主干-枝条语义（渲染层结构断言的事实依据）
+    trunk_re = re.compile(r"^(序章|第[一二三四五六七八九十百]+章)$")
+    regions = {u.get("region") for u in units if u.get("region")}
+    trunk_units = [u for u in units if u.get("kind") == "trunk"]
+    branch_units = [u for u in units if u.get("kind") == "branch"]
+    bad_units = []
+    for u in units:
+        label = (u.get("unit") or u.get("label") or "").strip()
+        region = (u.get("region") or "").strip()
+        kind = (u.get("kind") or "").strip()
+        why = []
+        if not region:
+            why.append("region 为空")
+        if kind not in ("trunk", "branch"):
+            why.append("kind=%r" % (kind,))
+        elif kind == "trunk" and not trunk_re.match(label):
+            why.append("trunk 标签=%r" % label)
+        if why:
+            bad_units.append((label or "?", "；".join(why)))
+
     # 容器只应在剧情索引页出现
     holders = [f for f in files if 'id="timeline-root"' in read(f)]
     only_index = len(holders) == 1 and holders[0].resolve() == index_quest.resolve()
-    # 索引页里时间线节点数 == 数据单元数，且必须在 prose 之前
+    # 索引页里：区域分块 + 主干/枝条结点数 == 数据单元数，且必须在 prose 之前
     idx = read(index_quest) if index_quest.exists() else ""
-    node_n = len(re.findall(r'class="tl-item"', idx))
+    lane_n = len(re.findall(r'class="ta-lane"', idx))       # 不误配 ta-lane-body
+    node_n = len(re.findall(r'class="ta-node', idx))
+    node_cls = re.findall(r'class="(ta-node[^"]*)"', idx)
+    trunk_n = sum(1 for c in node_cls if "ta-trunk" in c.split())
+    branch_n = sum(1 for c in node_cls if "ta-branch" in c.split())
+    has_branches = bool(re.search(r'class="ta-branches"', idx))
     before_prose = ('id="timeline-root"' in idx) and (
         idx.find('id="timeline-root"') < idx.find('<div class="prose'))
     # 增强脚本只在索引页引入，且不得引用外部资源
     has_script = bool(re.search(r'<script src="[^"]*assets/timeline\.js"></script>', idx))
     ext = bool(re.search(r'(?:src|href)\s*=\s*["\']https?://', read(timeline_js) if timeline_js.exists() else ""))
 
-    print("[13] 剧情时间线: 单元=%d(带日期=%d 带锚点=%d) 版本序单调=%s | 节点=%d | 仅索引页=%s 在prose前=%s | timeline.js=%s 外链=%s"
-          % (len(units), len(dated), len(anchors), monotonic, node_n,
+    print("[13] 剧情时间线: 单元=%d(区域=%d 主干=%d 枝条=%d 带日期=%d 带锚点=%d) 版本序单调=%s"
+          " | 分块=%d 结点=%d(主干=%d 枝条=%d) 枝条容器=%s"
+          " | 仅索引页=%s 在prose前=%s | timeline.js=%s 外链=%s"
+          % (len(units), len(regions), len(trunk_units), len(branch_units),
+             len(dated), len(anchors), monotonic,
+             lane_n, node_n, trunk_n, branch_n, has_branches,
              only_index, before_prose, has_script, ext))
 
     if len(units) < 2:
@@ -446,8 +480,28 @@ def check_timeline(files):
         fail(13, "含官方日期的单元仅 %d 个（应 ≥2）" % len(dated))
     if not monotonic:
         fail(13, "单元 order 序列非单调递增（未按官方版本发布顺序）")
+    if len(branch_units) < 1:
+        fail(13, "枝条单元（kind=branch）仅 %d 个（应 ≥1，否则「分歧」名不副实）" % len(branch_units))
+    if bad_units:
+        for label, why in bad_units[:5]:
+            print("      ! 单元 %s — %s" % (label, why))
+        if len(bad_units) > 5:
+            print("      ! …另有 %d 项，略" % (len(bad_units) - 5))
+        fail(13, "%d 个单元的 region/kind 语义不合规（region 非空；kind∈{trunk,branch}；trunk 标签须为「序章 / 第X章」）"
+             % len(bad_units))
+    if lane_n < 2:
+        fail(13, "区域分块 class=\"ta-lane\" 仅 %d 个（应 ≥2）" % lane_n)
     if node_n != len(units):
-        fail(13, "索引页时间线节点 %d 个 ≠ 数据单元 %d 个" % (node_n, len(units)))
+        fail(13, "索引页任务结点 %d 个 ≠ 数据单元 %d 个" % (node_n, len(units)))
+    if trunk_n + branch_n != node_n:
+        fail(13, "主干结点 %d + 枝条结点 %d ≠ 结点总数 %d（ta-node 未按 ta-trunk/ta-branch 分类）"
+             % (trunk_n, branch_n, node_n))
+    if trunk_n != len(trunk_units):
+        fail(13, "渲染主干结点 %d 个 ≠ 数据 kind=trunk 单元 %d 个" % (trunk_n, len(trunk_units)))
+    if branch_n != len(branch_units):
+        fail(13, "渲染枝条结点 %d 个 ≠ 数据 kind=branch 单元 %d 个" % (branch_n, len(branch_units)))
+    if not has_branches:
+        fail(13, "未渲染任何枝条容器 class=\"ta-branches\"（「主干 + 枝条」结构缺失）")
     if not only_index:
         print("      ! 含时间线容器页数=%d（应恰为 quest/索引.html）：%s"
               % (len(holders), [rel(f) for f in holders[:5]]))
@@ -690,11 +744,97 @@ def check_character_panel(files):
         for s in k_bad[:3]:
             print("      ! %s" % s[:90])
 
+    # l. 数值表格视图（Lv.80）：#cp-table 存在且 class=ctable；tr.crow 数 == items.length；
+    #    每行 5 个 td.num 且都带 data-v（纯数字，允许空串）；th[data-sort=num] ≥ 5；
+    #    表内无 <img>（防止污染 [5] 图标计数）；每行 data-path/data-element/data-rarity 齐且与 li.citem 一致。
+    def _attr(tag, name):
+        am = re.search(r'\b%s\s*=\s*"([^"]*)"' % re.escape(name), tag)
+        return am.group(1) if am else None
+
+    tbl_open = re.search(r"<table\b[^>]*\bid=\"cp-table\"[^>]*>", page)
+    l_exists = bool(tbl_open)
+    l_class = bool(tbl_open) and bool(re.search(r'\bclass="[^"]*\bctable\b[^"]*"', tbl_open.group(0)))
+    tbl_html = ""
+    l_closed = False
+    if tbl_open:
+        tail = page[tbl_open.end():]
+        cut = tail.find("</table>")
+        if cut >= 0:
+            tbl_html = tail[:cut]
+            l_closed = True
+    if not l_exists:
+        fail(15, "角色.html 缺 <table id=\"cp-table\">（Lv.80 数值表格视图）")
+    elif not l_class:
+        fail(15, "#cp-table 的 class 不含 ctable（.ctable 样式/选择器失效）")
+    if l_exists and not l_closed:
+        fail(15, "<table id=\"cp-table\"> 未闭合（找不到 </table>）")
+
+    rows = []   # [(行属性串, 行内 HTML)]
+    for rm in re.finditer(r"<tr\b([^>]*)>(.*?)</tr>", tbl_html, re.S):
+        if re.search(r'\bclass="[^"]*\bcrow\b[^"]*"', rm.group(1)):
+            rows.append((rm.group(1), rm.group(2)))
+    l_rows_n = len(rows)
+    l_rows_ok = (l_rows_n == len(items))
+
+    l_td_bad = []   # [(行号, 原因)]
+    for ri, (_rtag, rbody) in enumerate(rows, 1):
+        nums = []
+        for tm in re.finditer(r"<td\b([^>]*)>", rbody):
+            if re.search(r'\bclass="[^"]*\bnum\b[^"]*"', tm.group(1)):
+                nums.append(tm.group(1))
+        if len(nums) != 5:
+            l_td_bad.append((ri, "td.num=%d ≠ 5" % len(nums)))
+        for ai in nums:
+            dv = _attr(ai, "data-v")
+            if dv is None:
+                l_td_bad.append((ri, "td.num 缺 data-v"))
+            elif dv != "" and not re.fullmatch(r"\d+", dv):
+                l_td_bad.append((ri, "data-v 非纯数字=%r" % dv))
+
+    l_th_n = len(re.findall(r"<th\b[^>]*\bdata-sort\s*=\s*\"num\"", tbl_html, re.I))
+    l_th_ok = (l_th_n >= 5)
+    l_img_n = len(re.findall(r"<img\b", tbl_html, re.I))
+    l_img_ok = (l_img_n == 0)
+
+    l_attr_bad = []
+    row_triples = []
+    for ri, (rtag, _rbody) in enumerate(rows, 1):
+        tri = tuple(_attr(rtag, a) for a in ("data-path", "data-element", "data-rarity"))
+        if any(v is None or v == "" for v in tri):
+            l_attr_bad.append(ri)
+        else:
+            row_triples.append(tri)
+    citem_triples = []
+    for ctag in re.findall(r"<li\b[^>]*\bclass=\"[^\"]*\bcitem\b[^\"]*\"[^>]*>", page):
+        ctri = tuple(_attr(ctag, a) for a in ("data-path", "data-element", "data-rarity"))
+        if not any(v is None or v == "" for v in ctri):
+            citem_triples.append(ctri)
+    l_sync_ok = (not l_attr_bad and sorted(row_triples) == sorted(citem_triples))
+
+    if not l_rows_ok:
+        fail(15, "表格 tr.crow=%d ≠ items.length=%d（表格行缺失/多余）" % (l_rows_n, len(items)))
+    if l_td_bad:
+        fail(15, "%d 处 td.num 数量≠5 或缺/非法 data-v（数值列无法排序）" % len(l_td_bad))
+        for ri, why in l_td_bad[:5]:
+            print("      ! 第%d行 — %s" % (ri, why))
+    if not l_th_ok:
+        fail(15, "表格 th[data-sort=num]=%d < 5（可排序列不足）" % l_th_n)
+    if not l_img_ok:
+        fail(15, "cp-table 内含 %d 个 <img>（会污染图标 <img> 统计口径）" % l_img_n)
+    if l_attr_bad:
+        fail(15, "%d 行缺 data-path/data-element/data-rarity（JS 联动筛选失效）" % len(l_attr_bad))
+        print("      ! 行号：%s" % l_attr_bad[:5])
+    if not l_sync_ok and not l_attr_bad:
+        fail(15, "tr.crow 的 path/element/rarity 与 li.citem 不一致")
+
     print("[15] 角色直达面板: count=%s items=%d 独立复算=%d 字段齐=%d 逐条比对错=%d url=%d "
-          "citem=%d 卡片href错=%d 外链=%s/%s head-noscript=%s 说明=%s 缺图img=%d fallback=%d 非图标img=%d"
+          "citem=%d 卡片href错=%d 外链=%s/%s head-noscript=%s 说明=%s 缺图img=%d fallback=%d 非图标img=%d "
+          "| ctable=%s 表格行=%d/%d 可排序列=%d 表格无图=%s 行属性齐=%s data-v错=%d 行同步=%s"
           % (count, len(items), src_n, len(items) - len(d_missing), len(e_bad), len(f_bad),
              citem_n, len(h_bad), ext_script, ext_style, head_noscript, noscript_note,
-             len(j_bad_imgs), fb_n, len(k_bad)))
+             len(j_bad_imgs), fb_n, len(k_bad),
+             l_exists and l_class, l_rows_n, len(items), l_th_n, l_img_ok,
+             not l_attr_bad, len(l_td_bad), l_sync_ok))
 
 
 def _cell_int(line):
