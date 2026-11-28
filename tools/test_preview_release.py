@@ -32,6 +32,20 @@ def fixture(site, title='one', head=HEAD):
     return [7]
 
 
+def fixture_prs(site, numbers, title='one'):
+    site = Path(site)
+    site.mkdir(parents=True)
+    (site / 'index.html').write_text(f'<head></head><h1>{title}</h1>', encoding='ascii')
+    for number in numbers:
+        bundle = site / 'previews' / str(number)
+        bundle.mkdir(parents=True)
+        manifest = {'version': 1, 'repo': 'owner/repo', 'pr': number, 'head': HEAD, 'base': 'b' * 40,
+                    'run': 10, 'run_attempt': 1, 'trusted_run': 11, 'trusted_attempt': 1,
+                    'files': {'index.html': 'c' * 64}}
+        (bundle / 'manifest.json').write_text(json.dumps(manifest), encoding='ascii')
+    return list(numbers)
+
+
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -42,6 +56,18 @@ class ReleaseTests(unittest.TestCase):
         with patch('tools.preview_release.reconcile', side_effect=lambda repo, shell, site: fixture(site, title)), \
                 patch('tools.preview_release.verify', return_value=1 if valid else 0):
             return publish('owner/repo', self.root, self.root)
+
+    def publish_prs(self, numbers, title):
+        with patch('tools.preview_release.reconcile', side_effect=lambda repo, shell, site: fixture_prs(site, numbers, title)), \
+                patch('tools.preview_release.verify', return_value=len(numbers)):
+            return publish('owner/repo', self.root, self.root)
+
+    def age(self, site):
+        timestamp = time.time() - GRACE_SECONDS - 10
+        os.utime(site, (timestamp, timestamp))
+
+    def previews(self, site):
+        return sorted(entry.name for entry in (Path(site) / 'previews').iterdir())
 
     def test_switches_only_after_validation_and_keeps_previous(self):
         self.assertEqual(self.publish('one'), [7])
@@ -71,6 +97,53 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(old.exists())
         self.assertTrue(foreign.is_dir())
         self.assertTrue(current.is_dir())
+
+    def test_closed_pr_leaves_active_site_and_old_release_is_pruned_after_rollback_window(self):
+        self.assertEqual(self.publish_prs([7, 8], 'one'), [7, 8])
+        first = active_site(self.root)
+        self.assertEqual(self.previews(first), ['7', '8'])
+        self.age(first)
+        # PR 7 is closed or merged, so the next catalog no longer lists it.
+        self.assertEqual(self.publish_prs([8], 'two'), [8])
+        second = active_site(self.root)
+        self.assertEqual(self.previews(second), ['8'])
+        self.assertIn('two', (second / 'index.html').read_text(encoding='ascii'))
+        # The old release is the only rollback target, so it survives even though it is old.
+        self.assertTrue(first.is_dir())
+        self.assertEqual(self.previews(first), ['7', '8'])
+        self.assertEqual(self.publish_prs([8], 'three'), [8])
+        third = active_site(self.root)
+        self.assertEqual(self.previews(third), ['8'])
+        self.assertTrue(second.is_dir())
+        self.assertFalse(first.exists())
+
+    def test_failed_pointer_switch_keeps_previous_release_and_removes_candidate(self):
+        self.publish('one')
+        first = active_site(self.root)
+        with patch('tools.preview_release.reconcile', side_effect=lambda repo, shell, site: fixture(site, 'two')), \
+                patch('tools.preview_release.verify', return_value=1), \
+                patch('tools.preview_release.os.replace', side_effect=OSError('switch failed')), \
+                self.assertRaises(OSError):
+            publish('owner/repo', self.root, self.root)
+        self.assertEqual(active_site(self.root), first)
+        self.assertEqual([entry.name for entry in (self.root / 'sites').iterdir()], [first.name])
+        self.assertEqual(list(self.root.glob('.current-*')), [])
+        self.assertFalse((self.root / '.publish-lock').exists())
+        self.assertIn('one', (first / 'index.html').read_text(encoding='ascii'))
+        self.assertEqual(self.publish('three'), [7])
+        self.assertNotEqual(active_site(self.root), first)
+
+    def test_existing_lock_blocks_publish_and_is_not_removed(self):
+        self.publish('one')
+        first = active_site(self.root)
+        lock = self.root / '.publish-lock'
+        lock.mkdir()
+        with patch('tools.preview_release.reconcile') as reconcile, self.assertRaises(InvalidPreviewArtifact):
+            publish('owner/repo', self.root, self.root)
+        reconcile.assert_not_called()
+        self.assertTrue(lock.is_dir())
+        self.assertEqual(active_site(self.root), first)
+        self.assertEqual(len(list((self.root / 'sites').iterdir())), 1)
 
     def test_collision_does_not_remove_existing_directory(self):
         sites = self.root / 'sites'; sites.mkdir()
