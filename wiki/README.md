@@ -24,9 +24,26 @@ python wiki/build_wiki.py
 - 站点：https://ganmayou2333.github.io/hsr-knowledge-base/
 - `.github/workflows/pages.yml` 在 push 到 `main` 时先运行质量检查，通过后浅克隆 SRR → copy_icons.py → build_wiki.py 并发布。PR 也运行相同的质量检查；是否阻止合并取决于仓库的保护规则。
 - 首次需在仓库 Settings → Pages 选 GitHub Actions 来源。
-- 图标当前在构建时从 StarRailRes 拉取，**不随仓库分发**。StarRailRes 的目标用途为**核验**图标引用；该变更尚未落到 `copy_icons.py` 与 `pages.yml`。
+- 图标在构建时从 StarRailRes 拉取，**不入版本库**（`.gitignore` 排除，`git ls-files '*.png'` = 0），但**随站点产物对外发布**（Pages 站点与 PR 检查产物均含 `icon/**`）；站点须随产物附 AGPL-3.0 全文与 StarRailRes 版权声明。
+
+## Cloudflare Pages 备用站
+
+主站仍是 GitHub Pages；Cloudflare Pages 只做**镜像**（B 站），与主站共用**同一次构建产物**，因此两边内容必然一致。
+
+- 触发：`pages.yml` 的 `build` job 在发布 GitHub Pages 的同时，把同一份 `wiki/` 另存为 artifact `wiki-site`（保留 3 天）；`cloudflare` job 下载该 artifact 后用 `wrangler pages deploy` 上传，**不重复构建**。
+- **默认关闭**：只有仓库 Settings → Variables 里设了 `CLOUDFLARE_ENABLED=true` 才会执行，否则该 job 整体跳过——主站发布不会因为备用站未配置而失败。
+- 一次性配置：
+  1. Cloudflare 控制台 → Workers & Pages → 创建 Pages 项目（名称默认 `hsr-knowledge-base`，与工作流里的 `CLOUDFLARE_PROJECT` 一致；Cloudflare 侧创建时选「Direct Upload」即可，不需要连 Git）。
+  2. 仓库 Settings → Secrets and variables → Actions：
+     - Secrets：`CLOUDFLARE_API_TOKEN`（权限只需「编辑 Cloudflare Pages」）、`CLOUDFLARE_ACCOUNT_ID`；
+     - Variables：`CLOUDFLARE_ENABLED = true`，可选 `CLOUDFLARE_PROJECT`。
+- 容量口径：当前产物 **8,492 个文件 / 约 80 MB**，在 Cloudflare Pages 免费额度内（**20,000 文件/次部署**、单文件 25 MiB、带宽不限）。
+- **注意**：Cloudflare Pages 的 20,000 文件上限对多语言扩张是硬约束。当前站点只生成 `zh_cn`（6,872 页）；若将来把 `data/` 下的 en_us / zh_tw / ja_jp / ko_kr 也都生成页面，页面数约 ×5 ≈ 34,000，会超过上限——那时需拆成多个 Pages 项目，或继续只用 GitHub Pages。
+- 备用站与主站是不同域名，**已分享出去的链接不会随切换自动生效**；若要正式切换，需在 Cloudflare 侧配 `_redirects` 把旧路径重定向过去。
 
 ## 搜索与检查
+
+
 
 - 搜索索引由构建脚本生成，包含标题、路径和每篇正文开头最多 240 字的可读摘要；摘要之外的正文不会命中。无需网络，支持 `file://`；禁用 JavaScript 时仍可浏览分类和正文。
 - 2026-11-20 本地完整数据集生成的 `titles.js` 为 2,096,808 字节；文件大小随收录内容变化，干净检出可能不同。
@@ -74,5 +91,6 @@ node tools/test_wiki_browser.mjs
 ## 素材范围与署名
 
 - 本站**仅发布 `icon/**` 图标**（头像 / 立绘 / 光锥 / 遗器 / 物品 / 奇物），**不发布**游戏字体与 `image/**` 高清大图。
-- 图标当前在构建时从 [StarRailRes](https://github.com/Mar-7th/StarRailRes)（AGPL-3.0）拉取，**不随仓库分发**。StarRailRes 的目标用途为**核验**图标引用；该变更尚未落到 `copy_icons.py` 与 `pages.yml`。
+- 图标当前在构建时从 [StarRailRes](https://github.com/Mar-7th/StarRailRes)（AGPL-3.0）拉取：**不入版本库**（`.gitignore` 排除，`git ls-files '*.png'` = 0），但**随站点产物对外发布**（Pages 站点与 PR 检查产物均含 `icon/**`）；站点须随产物附 AGPL-3.0 全文与 StarRailRes 版权声明。
+- StarRailRes 是模拟宇宙数据的**主数据源**（已入库、逐文件标注来源）；「仅作核验」是**规划中、尚未实施**（D10）。
 - 页脚须保留：`© 米哈游版权所有 · 非官方非商业同人整理 · AGPL-3.0（仅覆盖代码与编排）· 图标来自 StarRailRes`。

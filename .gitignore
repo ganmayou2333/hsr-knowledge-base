@@ -19,6 +19,9 @@ StarRailRes_data/
 wiki/pages/
 wiki/data/
 wiki/assets/icons/
+# CI 的「Bundle license text into artifact」步骤会在 wiki/ 根落这两个文件
+wiki/LICENSE
+wiki/NOTICE.md
 
 # ---- 本地第三方游戏数据转储（StarRailData，约 2.7 GB，含版权素材，不入库）----
 turnbasedgamedata/
