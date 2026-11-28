@@ -9,17 +9,19 @@
 | 属性 | 值 |
 |---|---|
 | 数据源 | [StarRailRes](https://github.com/Mar-7th/StarRailRes)（Mar-7th 维护的《崩坏：星穹铁道》开放数据仓库） |
-| 数据版本 | v4.5.0 |
-| 提交 | `f1b6436` ✨ Update to version 4.5 |
-| 本地路径 | `G:\HSR\StarRailRes_repo\`（sparse-checkout：index_new/cn + icon + image + font） |
-| 获取时间 | 2026-08-27 |
-| 总占用 | **约 974 MB**（icon 86 MB + image 861 MB + font 26 MB） |
+| 数据版本 | 快照 **v4.5.0**（本文件下述图标 / 大图统计即基于该快照实测）；**当前数据基线 v4.7.0**（2026-11-15 整包更新，见 `数据来源.md`） |
+| 提交 | `f1b6436` ✨ Update to version 4.5（v4.5 快照） |
+| 本地路径 | `G:\HSR\StarRailRes-master\`（ZIP 快照，**当前 v4.7.0**）；原 `G:\HSR\StarRailRes_repo\` **已废弃**（2026-11-15 实测为空壳，remote 误指本库） |
+| 获取时间 | 2026-08-27（v4.5 快照）；2026-11-15 整包更新至 v4.7.0 |
+| 总占用 | **约 974 MB**（icon 86 MB + image 861 MB + font 26 MB）——**v4.5 快照实测，v4.7 未重测** |
 
-> **两份克隆按用途分工**：多语言 JSON 数据以 `StarRailRes-master/index_new/`（13 语言，ZIP 快照停 v4.5）为准；**图包**以 `StarRailRes_repo/`（git 克隆，日常 `git pull`，含 icon/image/font，仅 cn 数据）为准。同一用途内版本冲突时以版本更新者为准（当前两者均为 v4.5）。
+> **两份副本按用途分工（2026-11-15 修订）**：多语言 JSON 与图包均以 `StarRailRes-master/`（13 语言 ZIP 快照，**当前 v4.7.0**）为准；原 `StarRailRes_repo/` git 克隆**已废弃**——2026-11-15 实测其为空壳（remote 误指本库且无文件），重建克隆因本机网络 schannel 证书吊销检查失败而不可用。CI 构建不读本地副本：`.github/workflows/pages.yml` 将 SRR sparse 克隆到 `.srr/` 并 `sparse-checkout set icon`，`wiki/copy_icons.py` 按 `StarRailRes-master/icon` → `.srr/icon` 的候选顺序取源。同一用途内版本冲突时以版本更新者为准（当前数据基线 v4.7.0）。
 
 ---
 
 ## 二、目录结构与统计
+
+> **统计口径**：以下 icon / image / font 的数量与体积均为 **v4.5 快照实测**（2026-08-27），v4.7 未重测；请勿据此推断当前上游规模。
 
 ### icon/（4,311 个，86.1 MB）— 小图标
 
@@ -72,13 +74,13 @@ avatars.json       → icon: "icon/avatar/xxx.png"
 
 ## 四、知识库引用方式（Obsidian）
 
-图包位于 vault 外（`G:\HSR\StarRailRes_repo\`），如需在 md 中引用，两种方式：
+图包位于 vault 外（`G:\HSR\StarRailRes-master\`；原 `StarRailRes_repo\` 已废弃），如需在 md 中引用，两种方式：
 
 1. **复制到 vault 内**：将需要的图标复制到 `G:\HSR\`（vault 根）下的 `assets/` 目录，再以 `![[xxx.png]]` 引用。
-2. **相对路径引用**：`![物品图标](../../StarRailRes_repo/icon/item/xxx.png)`。
+2. **相对路径引用**：`![物品图标](../../StarRailRes-master/icon/item/xxx.png)`。
 
 > 建议：日常引用图标只需 `icon/` 目录（86 MB）；`image/` 大图仅在需要高清立绘时使用；`font/` 一般不用于知识库。
 
 ---
 
-*生成时间：2026-08-27*
+*生成时间：2026-08-27 · 订正：2026-11-28（数据版本 / 本地路径口径按 `数据来源.md` 第 20 行更新）*

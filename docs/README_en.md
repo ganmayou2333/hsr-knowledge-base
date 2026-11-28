@@ -38,13 +38,28 @@ An **Obsidian**-based data knowledge base for *Honkai: Star Rail*, systematicall
 
 - Site: https://ganmayou2333.github.io/hsr-knowledge-base/ (auto-deployed via GitHub Pages on push to main)
 - Local preview: run `python wiki/build_wiki.py` then open `wiki/index.html`
-- Note: icons are fetched from StarRailRes during CI build and are **not distributed with the repo**.
+- Note: icons are fetched from StarRailRes during CI build and are **not committed to version control**, but they **are published together with the site artifacts** (the GitHub Pages site and the PR check packages both contain them); the published site must carry the AGPL-3.0 license text and the StarRailRes copyright notice.
 
 ## License
 
-- This project is **free, non-commercial**; anyone may use, copy, modify, and redistribute it.
-- License: **AGPL-3.0** (derived from AGPL-3.0 StarRailRes; derivatives must use the same license).
-- Game assets and text are © **HoYoverse**, used per official fan-creation guidelines; icons are not distributed with this repo.
+- This project is **free and non-commercial**. What may be redistributed under this repository's license is **only the code, the scripts and the data-compilation results**; game text, assets and the data itself are **outside the scope of this repository's grant**.
+- **License layers** — this repository carries three sources and three licenses at once, and they **must not be conflated**:
+
+| Content | License | Notes |
+|---|---|---|
+| Code, scripts and the Wiki generator written for this repository | AGPL-3.0 (see [LICENSE](../LICENSE)) | The maintainer's choice, not an upstream requirement; not a single line of this repository's scripts is taken from StarRailRes |
+| Compilation, annotations and explanatory writing authored in this repository | AGPL-3.0 | Contains no original game text or third-party expression |
+| Data compilation taken from [StarRailRes](https://github.com/Mar-7th/StarRailRes) (Simulated Universe Blessings / Curios / Events / Occurrences, item classification, character skills, Light Cone superimposition) | AGPL-3.0 (upstream constraint) | This part **may not be relicensed under a more permissive license** such as MIT / Apache / CC |
+| Expression taken from Bilibili BWIKI | CC BY-NC-SA 4.0 | The BY / NC / SA obligations apply; **not** merged into this repository's AGPL grant |
+| Official miHoYo Community Wiki (miyoushe) | Official content; its entries state "no reproduction" | Only **factual fields** are extracted; no full prose is reproduced |
+| Game text, assets and the data itself | © HoYoverse (miHoYo) | **Outside this repository's license grant** |
+| `wiki/` site icons | AGPL-3.0 ([Mar-7th/StarRailRes](https://github.com/Mar-7th/StarRailRes)) | Fetched at build time, **not committed to version control**; **published with the site artifacts**; copyright stays with the original project and its rights holders |
+
+- **License text**: `LICENSE` is the standard GNU Affero General Public License **Version 3 (19 November 2007)** text; the project has **not** opted for "or any later version", so the license is `AGPL-3.0-only`. The standard text must not be altered; narrowing statements belong in the README / NOTICE.
+- **Scope of AGPL-3.0 (important)**: the license **covers only** the repository's **code, scripts and data-compilation results**; **game text, assets and the data itself are not covered** and require separate compliance with HoYoverse's official fan-creation guidelines — **no one may redistribute game assets on the strength of this repository's AGPL grant**.
+- **Relation to upstream (AGPL Section 5, final paragraph, "aggregate")**: merely placing this work side by side with independent works on the same medium does **not** extend AGPL to those independent parts; but expressive content taken from StarRailRes (Blessing / Curio / Event texts, etc.) and adaptations of it must, when redistributed, be licensed as a whole under AGPL-3.0 and **may not be relicensed under a more permissive license**. The code and compilation written here could have been licensed differently; they are published under AGPL-3.0 for the simplicity of a single license and the lower compliance cost.
+- **Why the repository is not relicensed as CC BY-NC-SA 4.0**: the NC (non-commercial) and SA terms are additional restrictions that AGPL does not permit, so the two strong copyleft licenses cannot both be satisfied; besides, much of the content derives from StarRailRes data and official HoYoverse text and was never this repository's to relicense.
+- Game assets and text are © **HoYoverse**, used per official fan-creation guidelines. Icons are **not committed to version control**, yet they **are published with the Pages site and the PR check artifacts** (`icon/**`); the site must carry the full AGPL-3.0 text and the StarRailRes copyright notice.
 - Third-party sources and license details: see [NOTICE.md](../NOTICE.md).
 
 ---
@@ -56,7 +71,7 @@ See [Data Sources](data-sources.md) for details:
 - **hsr.nanoka.cc**: Base data and details for characters / Light Cones / items / Relics
 - **miHoYo Community Wiki** (bbs.mihoyo.com/sr/wiki): Character encyclopedia, Relic origins & acquisition, Simulated Universe Paths / rarity / event texts
 - **Official website**: Official materials
-- **StarRailRes open-source repository** (github.com/Mar-7th/StarRailRes): Full Simulated Universe data (Blessings / Curios / Events / Occurrences JSON)
+- **StarRailRes open-source repository** (github.com/Mar-7th/StarRailRes): the **primary data source** for Simulated Universe data (Blessings / Curios / Events / Occurrences JSON), already committed with a source note on every file, and also used for item classification, character skills, Light Cone superimposition and icon references; the "verification-only" mode is **planned, not yet implemented**
 
 ---
 
@@ -98,7 +113,7 @@ See [Data Sources](data-sources.md) for details:
 | Japan | Honkai: Star Rail fan creation guidelines (miHoYo / COGNOSPHERE) | Current version (verified 2026-02-21)[2] |
 | Other regions (outside Mainland China & Japan) | Honkai: Star Rail Fan Creations Guide | V1.0 (2023-04-22) → **V2.0 (2024-08-23, current; officially stated not applicable to Mainland China and Japan)**[3] |
 
-- Simulated Universe data is derived from **StarRailRes** (github.com/Mar-7th/StarRailRes, **AGPL-3.0**)[4]; this repository accordingly adopts **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [LICENSE](../LICENSE).
+- Simulated Universe data is mainly taken from **StarRailRes** (github.com/Mar-7th/StarRailRes, **AGPL-3.0**)[4]; that data compilation is bound by the upstream AGPL-3.0, and on that basis this repository adopts **GNU Affero General Public License v3.0 (AGPL-3.0, no "or any later version" option, i.e. `AGPL-3.0-only`)**. That is the **maintainer's choice**, not an upstream compulsion: not a single line of this repository's scripts comes from StarRailRes. See [LICENSE](../LICENSE). Referencing icons at build time creates no license obligation for this repository, but **icons published with the site must be accompanied by the license text**.
 - Other data sources are listed in [Data Sources](data-sources.md).
 - Third-party image packs (StarRailRes_repo/) are not included in version control.
 

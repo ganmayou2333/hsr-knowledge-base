@@ -38,13 +38,28 @@
 
 - 站台：https://ganmayou2333.github.io/hsr-knowledge-base/ （GitHub Pages，push main 自動部署）
 - 本地預覽：執行 `python wiki/build_wiki.py` 後開啟 `wiki/index.html`
-- 圖示於 CI 建置時從 StarRailRes 拉取，**不隨倉庫分發**。
+- 圖示於 CI 建置時從 StarRailRes 拉取，**不入版本庫**，但**隨站點產物一併對外發布**（GitHub Pages 站點與 PR 檢查產物皆含圖示）；對外發布的站點須附 AGPL-3.0 全文與 StarRailRes 版權聲明。
 
 ## 使用與授權
 
-- 本計畫**免費、非商業**，任何人皆可自由使用、複製、修改、再散佈。
-- 授權：**AGPL-3.0**（因派生自 AGPL-3.0 的 StarRailRes，衍生作品須同授權）。
-- 遊戲素材與文本版權歸 **HoYoverse**，依官方同人指引使用。
+- 本專案**免費、非商業**。依本倉庫授權**可再散佈的範圍僅限程式碼、腳本與資料編排成果**；遊戲文本、素材與資料本身**不在本倉庫授權範圍內**。
+- **授權分層**：本倉庫同時承載三種來源、三套授權，**不得混標**：
+
+| 內容 | 授權條款 | 說明 |
+|---|---|---|
+| 本倉庫自研程式碼、腳本與 Wiki 產生器 | AGPL-3.0（見 [LICENSE](../LICENSE)） | 維護者選擇，非上游強制；本倉庫腳本無一行取自 StarRailRes |
+| 本倉庫自撰的編排、註解與說明文字 | AGPL-3.0 | 不含遊戲原始文本與第三方表達 |
+| 取自 [StarRailRes](https://github.com/Mar-7th/StarRailRes) 的資料整理（模擬宇宙祝福 / 奇物 / 事件 / 區塊、物品分類、角色技能、光錐疊影） | AGPL-3.0（上游約束） | 該部分**不得改授 MIT / Apache / CC 等更寬鬆授權** |
+| 取自 B 站 BWIKI 的表達 | CC BY-NC-SA 4.0 | 履行 BY / NC / SA 三項義務；**不**併入本倉庫 AGPL 授權 |
+| 米遊社（米哈遊）官方 Wiki | 官方內容，詞條聲明「禁止轉載」 | **僅提取事實性欄位**，不整篇轉載文字表達 |
+| 遊戲文本、素材與資料本身 | 版權歸 HoYoverse（米哈遊） | **不在本倉庫授權範圍內** |
+| `wiki/` 站點圖示 | AGPL-3.0（[Mar-7th/StarRailRes](https://github.com/Mar-7th/StarRailRes)） | 建置期拉取，**不入版本庫**；**隨站點產物對外發布**；版權歸其原專案及原始權利人 |
+
+- **授權文本**：`LICENSE` 為 GNU AGPL **Version 3（2007-11-19）標準正文**，本專案**未選擇**「or any later version」，即 `AGPL-3.0-only`；標準正文不得改動，限縮聲明寫在 README / NOTICE。
+- **AGPL-3.0 的適用範圍（重要）**：該授權**僅涵蓋**本倉庫的**程式碼、腳本與資料編排成果**；**遊戲文本、素材與資料本身不在該授權範圍內**，須另行遵守 HoYoverse 官方同人指引，**任何人不得據本倉庫的 AGPL 授權再散佈遊戲素材**。
+- **與上游的關係（依 AGPL 第 5 條末段「聚合體（aggregate）」）**：與獨立作品同介質並置本身**不**使 AGPL 擴及獨立部分；但**取自 StarRailRes 的表達性內容**（祝福 / 奇物 / 事件文本等）及其改編，再散佈時須整份按 AGPL-3.0 授權，**不得改授更寬鬆授權**。本倉庫自研程式碼與自撰編排本可另擇授權，為單一授權條款的簡潔與合規成本考量，統一按 AGPL-3.0 發布。
+- **為何不改授 CC BY-NC-SA 4.0**：CC 的 **NC（禁商用）/ SA** 屬 AGPL 不允許的附加限制，兩套強 copyleft 無法同時滿足；且本倉庫大量條目源自 StarRailRes 資料與 HoYoverse 官方文本，本就不是本倉庫可以再授權的對象。
+- 遊戲素材與文本版權歸 **HoYoverse（米哈遊）**。圖示**不入版本庫**，但**隨 Pages 站點與 PR 檢查產物對外發布**（`icon/**`）；站點須附 AGPL-3.0 全文與 StarRailRes 版權聲明。
 - 第三方來源與授權詳情見 [NOTICE.md](../NOTICE.md)。
 
 ---
@@ -56,7 +71,7 @@
 - **hsr.nanoka.cc**：角色 / 光錐 / 物品 / 遺器基礎資料與詳情
 - **米哈遊官方 Wiki**（bbs.mihoyo.com/sr/wiki）：角色百科、遺器來歷與取得途徑、模擬宇宙命途 / 星級 / 事件文本
 - **官網**：官方資料
-- **StarRailRes 開源倉庫**（github.com/Mar-7th/StarRailRes）：模擬宇宙全量資料（祝福 / 奇物 / 事件 / 區塊 JSON）
+- **StarRailRes 開源倉庫**（github.com/Mar-7th/StarRailRes）：模擬宇宙祝福 / 奇物 / 事件 / 區塊 JSON 的**主資料來源**（已入庫，逐檔標註來源），並用於物品分類、角色技能、光錐疊影與圖示引用；「僅作核驗」為**規劃中、尚未實施**
 
 ---
 
@@ -98,7 +113,7 @@
 | 日本 | 《崩壞：星穹鐵道》二次創作指南（miHoYo / COGNOSPHERE） | 現行版（2026-02-21 核驗）<sup>[2]</sup> |
 | 其他地區（中國大陸與日本以外） | 《Honkai: Star Rail Fan Creations Guide》 | V1.0（2023-04-22）→ **V2.0（2024-08-23，現行；官方明示不適用於中國大陸與日本）**<sup>[3]</sup> |
 
-- 模擬宇宙資料派生自 **StarRailRes**（github.com/Mar-7th/StarRailRes，**AGPL-3.0**）<sup>[4]</sup>，本倉庫依此採用 **GNU Affero General Public License v3.0（AGPL-3.0）**，詳見 [LICENSE](../LICENSE)。
+- 模擬宇宙資料主要取自 **StarRailRes**（github.com/Mar-7th/StarRailRes，**AGPL-3.0**）<sup>[4]</sup>；該部分資料整理受上游 AGPL-3.0 約束，本倉庫據此整體採用 **GNU Affero General Public License v3.0（AGPL-3.0，未選擇「or any later version」，即 `AGPL-3.0-only`）**。此為**維護者選擇**，並非上游強制：本倉庫腳本無一行取自 StarRailRes。詳見 [LICENSE](../LICENSE)。建置期引用圖示本身不產生本倉庫的授權義務，但**站點發布圖示須隨產物附授權文本**。
 - 其餘資料來源見 [數據來源.md](數據來源.md)。
 - 第三方圖庫（StarRailRes_repo/）不納入版本管理。
 

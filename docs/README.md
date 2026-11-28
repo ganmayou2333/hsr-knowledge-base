@@ -165,7 +165,7 @@
 
 - [测试报告 · 站点视觉重构（R1）+ 角色 hero 动画（R2）](test-reports/site-hero.md)
 
-### 取证记录（7）
+### 取证记录（8）
 
 - [E2 专名对照表：仙舟将军 / 龙尊（五语）](evidence/xianzhou_generals_5lang.md)
 - [敌人库与本地第三方游戏数据交叉核验（issue #52，2026-11-28）](evidence/enemy-game-data-2026-11-28.md)
@@ -174,6 +174,7 @@
 - [多语言活动镜像对应台账（issue #35，2026-11-28）](evidence/mirror-activity-ledger-2026-11-28.md)
 - [多语言镜像标记覆盖统计（issue #35，2026-11-28）](evidence/mirror-marking-coverage-2026-11-28.md)
 - [PR 预览与合并治理现状复核（#36/#40/#41/#42，2026-11-28）](evidence/preview-status-2026-11-28.md)
+- [许可「B 方案」评估](evidence/许可-B方案评估-2026-11-28.md)
 
 ---
 

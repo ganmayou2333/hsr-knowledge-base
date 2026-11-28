@@ -51,18 +51,26 @@
 
 **许可证与素材来源**（本仓库许可证保持 AGPL-3.0 不变）
 
+**许可分层**：本仓库同时承载三种来源、三套许可，**不得混标**（见 [ADR-0006](docs/adr/ADR-0006-版权合规与内容撤下.md)）。
+
 | 内容 | 许可证 | 说明 |
 |---|---|---|
-| 本仓库原创代码、脚本与数据编排 | AGPL-3.0（见 [LICENSE](LICENSE)） | 引用第三方素材不改变本仓库许可证 |
-| 本仓库原创文档整理 | AGPL-3.0 | 不含游戏原始文本与素材本体 |
-| `wiki/` 构建时引用的图标素材 | AGPL-3.0（[Mar-7th/StarRailRes](https://github.com/Mar-7th/StarRailRes)） | 构建时拉取，**不随本仓库分发**；版权归其原项目及原始权利人 |
-| 游戏素材与文本 | 版权归 HoYoverse（米哈游） | 不在本仓库许可范围内 |
+| 本仓库自研代码、脚本、Wiki 生成器 | AGPL-3.0（见 [LICENSE](LICENSE)） | 维护者选择，非上游强制；本仓库脚本无一行取自 StarRailRes |
+| 本仓库自撰的编排、注释与说明文字 | AGPL-3.0 | 不含游戏原始文本与第三方表达 |
+| 取自 [StarRailRes](https://github.com/Mar-7th/StarRailRes) 的数据整理（模拟宇宙祝福 / 奇物 / 事件 / 区块、物品分类、角色技能、光锥叠影） | AGPL-3.0（上游约束） | 该部分**不得改授 MIT / Apache / CC 等更宽松许可** |
+| 取自 B 站 BWIKI 的表达 | CC BY-NC-SA 4.0 | 履行 BY / NC / SA 三项义务；**不**并入本仓库 AGPL 授权 |
+| 米游社官方 Wiki | 官方内容，词条声明「禁止转载」 | **仅提取事实性字段**，不整篇转载文字表达 |
+| 游戏文本、素材与数据本身 | 版权归 HoYoverse（米哈游） | **不在本仓库授权范围内** |
+| `wiki/` 站点图标 | AGPL-3.0（[Mar-7th/StarRailRes](https://github.com/Mar-7th/StarRailRes)） | 构建期拉取，**不入版本库**；**随站点产物对外发布**；版权归其原项目及原始权利人 |
 
-- 本项目**免费、非商业**。**「可再分发」仅适用于本仓库的代码、脚本与数据编排成果**（AGPL-3.0）；游戏文本、素材与数据本身不在授权范围内，须另行遵守 HoYoverse 官方同人指引，**任何人不得据本仓库的 AGPL 授权再分发游戏素材**。
-- **AGPL-3.0 的适用范围（重要）**：该许可**仅覆盖**本仓库的**代码、脚本与数据编排成果**；**游戏文本、素材与数据本身不在该授权范围内**，其使用须另行遵守 HoYoverse 官方同人指引。**任何人不得据本仓库的 AGPL 授权再分发游戏素材。**
+- **「分发」的四层口径**（本仓库版权争议的根源，须逐层区分）：① **版本库**——不含任何图标与游戏美术；② **GitHub Pages 站点**——含 `icon/**` 图标，构成对外的素材传达；③ **PR 检查产物**（`wiki-preview-*.zip`，保留 7 天）——同样含图标，仅供检查、不对外发布，但仍是分发事实；④ **本地构建**——仅在本机。
+- **许可证文本**：`LICENSE` 为 GNU AGPL **Version 3（2007-11-19）标准正文**，项目**未选择**「or any later version」，即 `AGPL-3.0-only`；标准正文不得改动，限缩声明写在 README / NOTICE。
+
+- 本项目**免费、非商业**。**AGPL-3.0 的适用范围（重要）**：该许可**仅覆盖**本仓库的**代码、脚本与数据编排成果**；**游戏文本、素材与数据本身不在该授权范围内**，须另行遵守 HoYoverse 官方同人指引，**任何人不得据本仓库的 AGPL 授权再分发游戏素材**。
 - **来源站声明**：米游社官方 Wiki 词条声明「**禁止转载**」，本库已据此**撤下**照搬自该站的任务描述与对话正文等文字表达，仅保留任务结构等事实性信息；B 站 BWIKI 内容按 **CC BY-NC-SA 4.0** 协议使用并标注来源。详见 [NOTICE.md](NOTICE.md) 与 [数据来源.md](数据来源.md)。
-- AGPL-3.0 系上游 **StarRailRes** 的强制要求（强 copyleft），本仓库**无权改用更宽松许可**。
-- 游戏素材与文本版权归 **HoYoverse（米哈游）**；图标不随仓库分发。当前构建仍从 StarRailRes 拉取图标，该用途**尚未改为核验**（代码未变更，见 [wiki/README.md](wiki/README.md)）。
+- **与上游的关系（依 AGPL 第 5 条末段「聚合体（aggregate）」）**：与独立作品同介质并置本身**不**使 AGPL 扩及独立部分；但**取自 StarRailRes 的表达性内容**（祝福 / 奇物 / 事件文本等）及其改编，再分发时须整份按 AGPL-3.0 授权，**不得改授更宽松许可**。本仓库自研代码与自撰编排本可另择许可，为单一许可证的简洁与合规成本考虑统一按 AGPL-3.0 发布。
+- **为何不改授 CC BY-NC-SA 4.0**：CC 的 **NC（禁商用）/ SA** 属 AGPL 不允许的附加限制，两套强 copyleft 无法同时满足；且本仓库大量条目源自 StarRailRes 数据与 HoYoverse 官方文本，本就不是本仓库可以再授权的对象。详见 [许可 B 方案评估](docs/evidence/许可-B方案评估-2026-11-28.md)。
+- 游戏素材与文本版权归 **HoYoverse（米哈游）**。图标**不入版本库**，但**随 Pages 站点与 PR 检查产物对外发布**（`icon/**`）；站点须附 AGPL-3.0 全文与 StarRailRes 版权声明。「仅作核验」为**规划中、尚未实施**（D10，构建脚本未变更，见 [wiki/README.md](wiki/README.md)）。
 - 第三方来源与许可详情见 [NOTICE.md](NOTICE.md)。
 
 ---
@@ -89,10 +97,10 @@ python tools/verify_docs.py                                      # 文档结构
 
 - 站点：https://ganmayou2333.github.io/hsr-knowledge-base/ （GitHub Pages 自动构建，push main 即更新）
 - 本地预览：`python wiki/build_wiki.py` 后打开 `wiki/index.html`
-- 说明：当前 CI 构建仍从 StarRailRes 拉取图标，**不随仓库分发**；StarRailRes 在本库中的目标用途为**核验**（图标引用与模拟宇宙数据的对照），该变更尚未落到构建脚本。无图标实体显示占位符。
+- 说明：图标在构建时从 StarRailRes 拉取，**不入版本库**，但**随本站点产物对外发布**（`icon/**`）；「仅作核验」为**规划中、尚未实施**（D10，构建脚本未变更）。站点页脚须保留 AGPL-3.0、StarRailRes 署名与**源码入口**（AGPL §13）。无图标实体显示占位符。
 - 干净检出构建、图标来源和复现限制：见[构建验证](docs/wiki-build.md)。
 
-**构建说明**：Wiki 页面的图标在构建时从 [StarRailRes](https://github.com/Mar-7th/StarRailRes) 拉取，不提交到本仓库。若分发构建产物，请同时附带 StarRailRes 的版权声明与 AGPL-3.0 许可证文本。
+**构建说明**：Wiki 页面的图标在构建时从 [StarRailRes](https://github.com/Mar-7th/StarRailRes) 拉取，不提交到本仓库。**本站点即构建产物**，故产物必须附带 StarRailRes 的版权声明与 AGPL-3.0 许可证文本（AGPL §4 / §13）；页脚署名声明不等于许可证文本。
 
 ---
 
@@ -103,7 +111,7 @@ python tools/verify_docs.py                                      # 文档结构
 - **hsr.nanoka.cc**：角色 / 光锥 / 物品 / 遗器基础数据与详情
 - **米游社官方 Wiki**（bbs.mihoyo.com/sr/wiki）：角色百科、遗器来历与获取途径、模拟宇宙命途 / 星级 / 事件文本
 - **官网**：官方资料
-- **StarRailRes 开源仓库**（github.com/Mar-7th/StarRailRes）：**仅用于核验**，对照模拟宇宙数据（祝福 / 奇物 / 事件 / 区块 JSON）与图标引用
+- **StarRailRes 开源仓库**（github.com/Mar-7th/StarRailRes）：模拟宇宙祝福 / 奇物 / 事件 / 区块 JSON 的**主数据源之一**（已入库，逐文件标注来源），并用于物品分类、角色技能、光锥叠影与图标引用；「仅作核验」为规划中、尚未落地（D10）
 
 ---
 
@@ -168,9 +176,9 @@ python tools/verify_docs.py                                      # 文档结构
 | 日本 | 《崩坏：星穹铁道》二次创作指南（miHoYo / COGNOSPHERE） | 现行版（2026-02-21 核验）<sup>[2]</sup> |
 | 其他地区（中国大陆与日本以外） | 《Honkai: Star Rail Fan Creations Guide》 | V1.0（2023-04-22）→ **V2.0（2024-08-23，现行；官方明示不适用于中国大陆与日本）**<sup>[3]</sup> |
 
-- 模拟宇宙数据的核验参照为 **StarRailRes**（github.com/Mar-7th/StarRailRes，**AGPL-3.0**）<sup>[4]</sup>；由于当前构建仍引用其图标，本仓库依此采用 **GNU Affero General Public License v3.0（AGPL-3.0）**，详见 [LICENSE](LICENSE)。
+- 模拟宇宙数据主要取自 **StarRailRes**（github.com/Mar-7th/StarRailRes，**AGPL-3.0**）<sup>[4]</sup>；该部分数据整理受上游 AGPL-3.0 约束，本仓库整体据此采用 **GNU Affero General Public License v3.0（AGPL-3.0，未选择 "or any later version"，即 `AGPL-3.0-only`）**，详见 [LICENSE](LICENSE)。构建期引用图标本身不产生本仓库的许可义务，但**站点发布图标须随产物附许可文本**。
 - 其余数据来源见 [数据来源.md](数据来源.md)。
-- 第三方图库（StarRailRes_repo/）不纳入版本管理。
+- 所有 StarRailRes 克隆 / 快照目录（`StarRailRes_*`、`.srr/`）均由 `.gitignore` 排除，版本库内**不含任何图片**（`git ls-files '*.png'` = 0）。
 
 > [1] https://www.miyoushe.com/ys/article/66426966
 > [2] https://www.niji-guidelines.com/guidelines/honkai-star-rail
