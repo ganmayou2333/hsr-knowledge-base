@@ -17,8 +17,8 @@
   ```
 
 - **外部数据（均不入库）**：
-  - StarRailRes 本地快照（`info.json` 标注 `version 4.7.0`；路径 `G:/HSR/StarRailRes-master/index_new/cn`）。该数据是多数条目的 `数据来源`，因此**一致只证明转录一致，不构成独立核验**。
-  - 官方更新说明的本地缓存（`G:/HSR/.tmp_build/official_api/<id>_zh-cn.json`），本轮未重新请求远端。
+  - StarRailRes 本地快照（`info.json` 标注 `version 4.7.0`；路径 `<本机仓库>/StarRailRes-master/index_new/cn`）。该数据是多数条目的 `数据来源`，因此**一致只证明转录一致，不构成独立核验**。
+  - 官方更新说明的本地缓存（`<本机仓库>/.tmp_build/official_api/<id>_zh-cn.json`），本轮未重新请求远端。
 
 ## 2. 旧条目样本（10 条）
 
