@@ -160,6 +160,7 @@
 ### 评审（1）
 
 - [代码审查报告 · 站点视觉重构（R1）+ 角色 hero 动画（R2 / issue #13）](reviews/site-hero.md)
+- [可信数据检查 · issue #41 验收对照（2026-11-28）](trusted-check-acceptance.md)
 
 ### 测试报告（1）
 
