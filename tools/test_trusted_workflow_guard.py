@@ -72,6 +72,58 @@ class TrustedWorkflowGuardTests(unittest.TestCase):
                 self.assertNotEqual(execute({'LIVE_SHA': ''}), 0)
                 self.assertNotEqual(execute({'FAIL_API': '1'}), 0)
 
+    def test_workflow_trust_boundary_policy(self):
+        """Static policy for the trusted workflow: triggers, permissions, PR checkout and ordering.
+
+        This does not prove GitHub's runtime behaviour. It stops accidental drift
+        that would give fork code a privileged context, run PR files, or publish
+        artifacts before every check has passed.
+        """
+        import re
+        workflow = (Path(__file__).resolve().parent.parent / '.github/workflows/wiki-trusted-data.yml').read_text(encoding='utf-8')
+        code_lines = [line for line in workflow.splitlines() if not line.lstrip().startswith('#')]
+        header = workflow.split('\njobs:', 1)[0]
+        # Only pull_request_target on main may trigger this workflow.
+        self.assertEqual(re.findall(r'^  ([a-z_]+):$', header, re.M), ['pull_request_target'])
+        self.assertIn('branches: [main]', header)
+        # The top-level token is read-only; no write scopes, OIDC tokens, or repository secrets.
+        permissions = re.search(r'^permissions:\n((?:  .+\n)+)', workflow, re.M)
+        self.assertIsNotNone(permissions)
+        self.assertEqual(permissions.group(1), '  contents: read\n  pull-requests: read\n')
+        self.assertNotIn(': write', workflow)
+        self.assertNotIn('id-token', workflow)
+        self.assertNotIn('secrets.', workflow)
+        # Only the two reviewed actions are used, and checkouts keep no credentials.
+        self.assertEqual(set(re.findall(r'uses:\s*(\S+)', workflow)),
+                         {'actions/checkout@v7', 'actions/upload-artifact@v7'})
+        self.assertEqual(workflow.count('uses: actions/checkout@v7'), workflow.count('persist-credentials: false'))
+        # PR content is checked out only as data under input/ and is never executed.
+        self.assertEqual(workflow.count('allow-unsafe-pr-checkout: true'), 1)
+        self.assertIn('ref: refs/pull/${{ github.event.pull_request.number }}/head', workflow)
+        allowed_input_uses = ('path: input', 'git -C input rev-parse HEAD', '"$GITHUB_WORKSPACE/input"')
+        for line in code_lines:
+            if re.search(r'\binput\b', line):
+                self.assertTrue(any(marker in line for marker in allowed_input_uses), line)
+        for line in code_lines:
+            self.assertNotRegex(line, r'\b(pip|pip3|npm|npx|yarn|make|bash|node|docker)\b')
+            if re.search(r'\bpython3?\b', line):
+                self.assertIn(' -I ', line)
+                self.assertIn('$GITHUB_WORKSPACE/trusted/tools/', line)
+        # Failures must stop before any receipt or preview is uploaded.
+        self.assertNotIn('always()', workflow)
+        self.assertNotIn('continue-on-error', workflow)
+        order = [workflow.index(marker) for marker in (
+            'Verify PR remains current before inspection',
+            'Inspect untrusted data using trusted tools',
+            'Build isolated preview with trusted code',
+            'Verify PR remains current after inspection',
+            'Check live main after inspection',
+            'Record trusted check context',
+            'Upload trusted check context',
+            'Upload unpublished trusted-build preview',
+        )]
+        self.assertEqual(order, sorted(order))
+
 
 if __name__ == '__main__':
     unittest.main()
