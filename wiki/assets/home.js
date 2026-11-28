@@ -37,6 +37,18 @@
     }
   }
 
+  /* 2b) 四语镜像来源标记（issue #35）：只显示标记计数；未标非官方一律为「来源未知」 */
+  var mirror = S.mirrorProvenance;
+  var mirrorEl = document.getElementById("dash-mirror");
+  if (mirror && mirror.languages && mirrorEl) {
+    mirrorEl.textContent = "四语镜像来源（" + mirror.scope + "）：" + mirror.languages.map(function (r) {
+      return r.label + " 非官方标记 " + r.unofficialLabel.toLocaleString("zh-CN")
+        + " ｜ 部分收录 " + r.partial.toLocaleString("zh-CN")
+        + " ｜ 来源未知 " + r.unknown.toLocaleString("zh-CN")
+        + "（共 " + r.total.toLocaleString("zh-CN") + " 页）";
+    }).join("　·　") + "。非官方标记不等于官方原文；来源未知的页面不得视为官方。";
+  }
+
   /* 3) 最新收录：按 `> 更新时间：` 倒序（构建期已排好序） */
   var list = document.getElementById("dash-recent");
   if (!list) return;

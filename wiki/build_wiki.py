@@ -515,6 +515,37 @@ def character_panel_html(data, up):
             f'</section>')
 
 
+# ---- 四语镜像来源标记汇总（issue #35）：首页只显示标记计数，不推断来源或同步 ----
+MIRROR_LANGS = (("en_us", "英文"), ("zh_tw", "繁中"), ("ja_jp", "日文"), ("ko_kr", "韩文"))
+MIRROR_CATEGORIES = ("character", "lightcone", "relic", "events")
+MIRROR_LABEL = "本地化来源：非官方".encode("utf-8")   # 与 gen_metrics.py 同口径：前 8192 字节
+MIRROR_PARTIAL = re.compile(r"^>[ \t]*状态[ \t]*[:：][ \t]*部分收录", re.M)  # 同 audit_mirror_marking_coverage.py
+
+
+def mirror_provenance_summary(data_root):
+    """角色/光锥/遗器/活动四类镜像 .md 的标记统计（只读工作区文件）。
+
+    unofficialLabel：含「本地化来源：非官方」标记（不证明每段文字来源相同或准确）。
+    unknown：未标非官方的页，整页来源未知，不得视为官方原文。
+    partial：含「> 状态：部分收录」，与 unofficialLabel 可重叠，不能相加。
+    """
+    languages = []
+    for lang, label in MIRROR_LANGS:
+        total = labeled = partial = 0
+        for cat in MIRROR_CATEGORIES:
+            for path in (data_root / lang / cat).rglob("*.md"):
+                total += 1
+                with path.open("rb") as fh:
+                    if MIRROR_LABEL in fh.read(8192):
+                        labeled += 1
+                if MIRROR_PARTIAL.search(path.read_text(encoding="utf-8-sig")):
+                    partial += 1
+        languages.append({"lang": lang, "label": label, "total": total,
+                          "unofficialLabel": labeled, "partial": partial,
+                          "unknown": total - labeled})
+    return {"scope": "角色、光锥、遗器、活动", "languages": languages}
+
+
 def main():
     global PAGE_SET, SRC2KEY
     if PAGES.exists(): shutil.rmtree(PAGES)
@@ -688,6 +719,7 @@ def main():
         "latestVersion": (max(stat_versions, key=_verkey) if stat_versions else ""),
         "versionedPages": sum(stat_versions.values()),
         "datedPages": len(stat_recent),
+        "mirrorProvenance": mirror_provenance_summary(ROOT / "data"),
         "updatedMax": (stat_recent[0]["updated"] if stat_recent else ""),
         "recent": stat_recent[:RECENT_N],
     }
