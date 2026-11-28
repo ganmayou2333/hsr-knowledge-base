@@ -8,6 +8,19 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "data" / "zh_cn" / "enemies"
 PAGES = ROOT / "wiki" / "pages" / "enemies"
+CATEGORIES = ("普通敌人", "精英敌人", "首领", "周本BOSS")
+NEWS = "https://hsr.hoyoverse.com/zh-cn/news/"
+# 官方更新说明「其他内容 ▸ 敌方」名单，2026-11-28 从官网内容接口逐条核对。
+OFFICIAL_ENEMY_NOTICES = {
+    "163625": ("4.2", ["极乐颠倒•邪愿莲华主", "乐变化天人", "魔法少女急袭剧团"]),
+    "164415": ("4.3", ["始作画者，无量塔绘世", "吞神子嗣", "迷惘之渊的裁定者"]),
+    "165195": ("4.4", ["万色返空主，归寂", "喜剧学家"]),
+    "165767": ("4.5", ["『灯塔』", "千星戍卫", "弗有垂暮的不老仙"]),
+    "166468": ("4.6", ["堕神之血•亚婆离", "狂兽的胚芽"]),
+    "167246": ("4.7", ["贪欢的神颅", "渊兽原体", "喜剧的残渣"]),
+}
+# 官方原文写作「『灯塔』」，库内沿用社区标题「灯塔」；口径未定，在此显式登记，不静默判等。
+OFFICIAL_NAME_VARIANTS = {"『灯塔』": "「灯塔」"}
 
 
 class Links(HTMLParser):
@@ -48,6 +61,24 @@ class EnemyIndexTests(unittest.TestCase):
             with self.subTest(category=category):
                 self.assertIn('更新说明不覆盖所有条目', text)
                 self.assertNotRegex(text, re.compile(r'\|\s*4\.[67]\s*\|\s*$', re.M))
+
+    def test_official_enemy_notices_are_recorded_and_sourced(self):
+        name_to_category = {}
+        for category in CATEGORIES:
+            for source in (SOURCE / category).glob("*.md"):
+                if source.stem != category:
+                    name_to_category[source.stem] = category
+        main = (SOURCE / "敌人.md").read_text(encoding="utf-8")
+        for notice_id, (version, names) in OFFICIAL_ENEMY_NOTICES.items():
+            url = NEWS + notice_id
+            self.assertIn(url, main, version)
+            for official in names:
+                name = OFFICIAL_NAME_VARIANTS.get(official, official)
+                with self.subTest(version=version, name=official):
+                    self.assertIn(name, name_to_category)
+                    category = name_to_category[name]
+                    header = (SOURCE / category / (category + ".md")).read_text(encoding="utf-8")
+                    self.assertIn(url, header)
 
     def assert_page_links_to(self, page, label, destination):
         parser = Links()

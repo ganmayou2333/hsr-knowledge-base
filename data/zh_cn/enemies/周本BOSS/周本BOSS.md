@@ -1,6 +1,6 @@
 # 周本BOSS
 
-> 数据来源：https://hsr.hoyoverse.com/zh-cn/news/167246；各详情页另标注其具体来源（部分为社区图鉴）
+> 数据来源：官方更新说明「敌方」名单中的本类条目来自 https://hsr.hoyoverse.com/zh-cn/news/165195（4.4）、https://hsr.hoyoverse.com/zh-cn/news/167246（4.7）；其余周本BOSS条目未出现在 4.2–4.7 官方敌方名单中，来源见各详情页（社区图鉴等）
 > 数据版本：4.7
 > 实体ID：不适用（二级索引）
 > 创建时间：2026-11-14 18:12
