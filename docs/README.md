@@ -156,6 +156,7 @@
 ### 设计（1）
 
 - [设计文档 · 站点视觉重构（R1）+ 角色 hero 动画（R2）](designs/site-hero.md)
+- [预览隔离 · issue #36 状态盘点（2026-11-28）](designs/preview-isolation-status.md)
 
 ### 评审（1）
 
