@@ -22,17 +22,20 @@ const reason=canAutoMerge(config,{author:pr.user.login},files.map(f => ({...f,fi
 if (reason) {console.log(`PR #${pr.number}: ${reason}`); process.exit(0)}
 // Direct merge with a compare-and-swap SHA ensures the exact checked commit is merged.
 // Branch protection, including required checks and approvals, remains enforced.
+let result
 try {
-  const result=gh('api','--method','PUT',`repos/${repo}/pulls/${pr.number}/merge`,'-f',`sha=${run.head_sha}`,'-f','merge_method=squash')
-  console.log(`PR #${pr.number}: ${result.message}`)
+  result=gh('api','--method','PUT',`repos/${repo}/pulls/${pr.number}/merge`,'-f',`sha=${run.head_sha}`,'-f','merge_method=squash')
   if (!result.merged) throw new Error('GitHub 未确认合并')
-  // A workflow_dispatch created with GITHUB_TOKEN starts a new workflow run.
-  // An ordinary push created by that token does not trigger another workflow.
-  try {
-    execFileSync('gh',['api','--method','POST',`repos/${repo}/actions/workflows/wiki-template-integration-deploy.yml/dispatches`,'-f',`ref=${process.env.DEFAULT_BRANCH}`],{stdio:'inherit'})
-    console.log('已请求发布默认分支。')
-  } catch (e) {
-    console.error('合并已完成，但发布请求失败；请在 Actions 中手动运行 Deploy Wiki。')
-    throw e
-  }
-} catch (e) { console.error(`PR #${pr.number} 未自动合并：请检查分支保护、权限、冲突和必需检查。`,e.message); process.exitCode=1 }
+} catch (e) {
+  console.error(`PR #${pr.number} 未自动合并：请检查分支保护、权限、冲突和必需检查。`,e.message)
+  process.exit(1)
+}
+console.log(`PR #${pr.number}: ${result.message}`)
+// workflow_dispatch is allowed to start a workflow with GITHUB_TOKEN, unlike a push.
+try {
+  execFileSync('gh',['api','--method','POST',`repos/${repo}/actions/workflows/wiki-template-integration-deploy.yml/dispatches`,'-f',`ref=${process.env.DEFAULT_BRANCH}`],{stdio:'inherit'})
+  console.log('已请求发布默认分支。')
+} catch (e) {
+  console.error('合并已完成，但发布请求失败；请在 Actions 中手动运行 Deploy Wiki。',e.message)
+  process.exitCode=1
+}
