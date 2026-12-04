@@ -1,13 +1,9 @@
 name: Wiki template smoke test
 on:
-  push:
-    branches: ["test/wiki-template-smoke-20261204"]
   pull_request:
     paths: ["wiki-template-smoke/**", ".github/workflows/wiki-template-smoke.yml"]
 permissions:
   contents: read
-  pages: write
-  id-token: write
 jobs:
   template:
     runs-on: ubuntu-latest
@@ -30,18 +26,3 @@ jobs:
           path: wiki-template-smoke/content/.vitepress/dist
           if-no-files-found: error
           retention-days: 7
-      - name: Upload temporary Pages artifact
-        if: github.event_name == 'push'
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
-        with:
-          path: wiki-template-smoke/content/.vitepress/dist
-  deploy-temporary-test:
-    if: github.event_name == 'push'
-    needs: template
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
