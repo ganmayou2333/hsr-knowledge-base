@@ -8,6 +8,8 @@
 
 ---
 
+备用站部署说明：[Cloudflare 备用源](docs/cloudflare-mirror.md)。
+
 ## 内容结构
 
 | 目录 | 内容 | 规模（详情文件） |
