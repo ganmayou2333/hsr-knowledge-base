@@ -1,0 +1,12 @@
+{
+  "automation": {
+    "mode": "auto",
+    "trustedAuthors": [
+      "ganmayou2333"
+    ],
+    "allowedPaths": [
+      "tools/e2e-acceptance.md"
+    ],
+    "deniedPaths": []
+  }
+}
