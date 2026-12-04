@@ -26,7 +26,6 @@ export default defineConfig({
     search: {provider:'local', options:{locales:{root:{translations:{button:{buttonText:'搜索知识库',buttonAriaLabel:'搜索'},modal:{noResultsText:'没有找到相关内容',resetButtonTitle:'清除',footer:{selectText:'选择',navigateText:'切换',closeText:'关闭'}}}}}}},
     editLink: repo ? {pattern:`https://github.com/${repo}/edit/${process.env.WIKI_BRANCH || 'main'}/content/:path`,text:'在 GitHub 上编辑此页'} : undefined,
     lastUpdated: {text:'最近更新'},
-    footer: {message: settings.showCredit ? settings.footer : '', copyright:''},
     docFooter:{prev:'上一篇',next:'下一篇'}, returnToTopLabel:'返回顶部', sidebarMenuLabel:'目录', darkModeSwitchLabel:'深色模式'
   },
   vite: {define: {'__WIKI_ACCENT__': JSON.stringify(settings.accentColor)}}

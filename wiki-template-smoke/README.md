@@ -40,7 +40,7 @@
 
 ## 本地开发
 
-需要 Node.js 24。运行 `npm ci`，然后使用 `npm run dev`；`npm run check` 执行内容检查、Markdown 检查和构建，`npm test` 运行策略测试。
+需要 Node.js 24。当前 VitePress 版本声明依赖 Vite 5，本模板为降低已知开发服务器风险，通过 npm overrides 使用 Vite 7；已验证本项目构建，但该组合超出 VitePress 声明的依赖范围，升级时须重新测试。运行 `npm ci`，然后使用 `npm run dev`；`npm run check` 执行内容检查、Markdown 检查和构建，`npm test` 运行策略测试。
 
 ## 升级与授权
 

@@ -20,3 +20,9 @@ jobs:
       - run: npm run check
         env:
           WIKI_BASE: /hsr-knowledge-base/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wiki-template-test-site
+          path: wiki-template-smoke/content/.vitepress/dist
+          if-no-files-found: error
+          retention-days: 7
