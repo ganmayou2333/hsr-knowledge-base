@@ -1,0 +1,49 @@
+# GitHub Wiki Template
+
+基于 GitHub 仓库、Pull Request、Actions 和 Pages 的开源 Wiki 模板。贡献者使用 Markdown 投稿；提交经检查并合并后发布。
+
+## 快速开始
+
+1. 使用本仓库的 **Use this template** 创建自己的 GitHub 仓库，修改 `wiki.config.json` 和 `content/` 中的示例内容。首页的 hero 文案单独在 `content/index.md` 中修改。
+2. 在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
+3. 提交到默认分支。在 **Actions → Deploy Wiki** 查看构建与发布状态；完成后在 Pages 设置中查看网址。仓库路径和自定义域名由部署配置决定。
+4. 在仓库规则中要求 `Validate and build` 检查、要求分支为最新，并限制对默认分支的直接推送。测试一个 PR，确认检查、审核和发布符合预期。
+
+发布失败时，先在 Actions 中查看失败步骤；构建失败不会运行部署步骤。修复后重新提交或手动运行 Deploy Wiki。自定义域名请在 Pages 设置完成域名配置和 DNS 验证。
+
+## 站点配置
+
+`wiki.config.json` 控制名称、描述、Logo、主题颜色、页脚、导航、附件和审核策略。顶部链接在 `nav` 中配置；如果删除投稿指南或示例页面，也要更新首页和其他引用。`lang` 设置 HTML 语言。`navigation` 的键是相对于 `content/`、不带 `.md` 后缀的路径；未指定页面自动加入导航。Logo 使用 `content/public/` 下的站点绝对路径，例如 `/logo.svg`（子路径部署请测试）。首页 hero 内容在 `content/index.md` 中。
+
+页面放在 `content/` 下，以 `# 标题` 开始。图片和附件放在 `content/public/`（建议使用 `content/public/assets/`），从 Markdown 使用 `/assets/文件名` 引用。附件类型和大小由 `attachments` 设置；不要把敏感信息放入公开仓库。
+
+## 审核模式
+
+默认 `automation.mode` 为 `manual`，即通过检查后由有权限的维护者合并。请配置默认分支保护，要求 `Validate and build` 通过并且分支为最新，限制直接推送，并依团队需要要求审核。自动合并必须启用这些保护且合并令牌账号不能绕过保护。
+
+如需自动合并，修改 `wiki.config.json`：
+
+```json
+"automation": {
+  "mode": "auto",
+  "trustedAuthors": ["your-github-login"],
+  "allowedPaths": ["content/"],
+  "deniedPaths": []
+}
+```
+
+创建一个具有此仓库 Contents 和 Pull requests 读写权限的细粒度令牌，在仓库 Actions secrets 中保存为 `WIKI_MERGE_TOKEN`。令牌所属账号必须有合并权限且受仓库保护规则约束；请使用专门的受控账号，不授予绕过保护的权限。令牌合并产生的 push 用于触发发布工作流。自动合并只处理可信作者、允许路径下的新增或修改；配置、工作流、构建文件、CODEOWNERS、删除和重命名始终需要人工处理。仓库规则要求人工审批时，自动合并也不会绕过它。
+
+自动合并任务仅在 PR 检查成功后运行；若 GitHub 未在工作流事件中提供可唯一验证的 PR 关联（某些 fork PR 可能如此），则安全跳过并需人工处理。检查先完成而其他必需条件稍后满足时，请重新运行检查或手动合并。任务使用默认分支中的策略重新判断，并尝试仅合并检查过的提交。如果检查失败、令牌缺失或权限不足、分支保护未满足、存在冲突或提交已变化，PR 保持开放，查看 Actions 中 `Auto merge trusted contributions` 的日志。此实现使用带提交 SHA 条件的直接合并，而不预先开启原生 auto-merge，以避免后续变更绕过策略复核。
+
+> 自动合并和 Pages 部署需要在真实 GitHub 仓库验证，包括 fork 投稿、权限和分支规则。不要把本地测试视为该验证的替代。
+
+## 本地开发
+
+需要 Node.js 24。运行 `npm ci`，然后使用 `npm run dev`；`npm run check` 执行内容检查、Markdown 检查和构建，`npm test` 运行策略测试。
+
+## 升级与授权
+
+框架更新需要手动同步；建议先比较构建脚本、工作流、主题与配置变更，再在测试仓库验证。
+
+框架代码、构建文件和工作流按 [Apache License 2.0](LICENSE) 提供；模板中的 `content/` Markdown 示例及本 README、投稿说明按 [CC BY 4.0](LICENSE-CONTENT) 提供。保留或改编模板内容时请遵守其署名等条件；您有权授权的新内容可以采用其他许可证，并应明确声明范围。第三方依赖的许可见其各自声明。
