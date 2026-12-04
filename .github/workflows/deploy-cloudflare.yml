@@ -1,0 +1,36 @@
+name: Mirror Wiki to Cloudflare
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-wiki
+  cancel-in-progress: true
+jobs:
+  deploy:
+    if: vars.WIKI_CLOUDFLARE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Sparse clone SRR (icon/ only, pinned commit)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Mar-7th/StarRailRes.git .srr
+          cd .srr
+          git sparse-checkout set icon
+          git fetch --depth 1 origin dbe8cdfcfb0bf657b9fe1cf92d5537f118ccb487
+          git checkout dbe8cdfcfb0bf657b9fe1cf92d5537f118ccb487
+      - name: Copy needed icons
+        run: python wiki/copy_icons.py
+      - name: Build wiki
+        run: python wiki/build_wiki.py
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: deploy --config wrangler.jsonc
