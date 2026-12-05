@@ -77,6 +77,30 @@ def collect(lang):
     return out
 
 
+_ZH_INDEX = {}
+
+
+def zh_index():
+    """zh_cn 的 源相对路径→实体ID 与 实体ID→页面键 索引。
+
+    多语言数据里的双链仍指向 data/zh_cn/…（源文件名是简体），而各语言目录下的
+    文件名已本地化，同名路径基本不存在。跨语言解析靠实体ID 对齐：先在 zh_cn 找到
+    目标实体的 ID，再用同一 ID 在当前语言里定位页面。
+    """
+    if not _ZH_INDEX:
+        rel_eid = {}
+        eid_key = {}
+        for _, rel, eid in collect("zh_cn"):
+            if not eid:
+                continue
+            rel_eid[rel] = eid
+            d = rel.rsplit("/", 1)[0] if "/" in rel else ""
+            eid_key.setdefault(eid, "%s/%s" % (d, eid))
+        _ZH_INDEX["rel_eid"] = rel_eid
+        _ZH_INDEX["eid_key"] = eid_key
+    return _ZH_INDEX["rel_eid"], _ZH_INDEX["eid_key"]
+
+
 def build_map(pages):
     """源相对路径 → 页面键。有实体ID的用 <所在目录>/<ID>，与现有生成器同一口径。
 
@@ -104,23 +128,34 @@ def build_map(pages):
     return mapping, dup, legacy
 
 
-def rewrite(text, lang, mapping, stats, current_rel, top_dirs, page_set):
+def rewrite(text, lang, mapping, stats, current_rel, top_dirs, page_set, id_map, base="/"):
     """与现有生成器同一口径解析链接：
     1) 剥 .md 与 data/<lang>/ 前缀；
     2) 目标不以顶层分类开头时，按当前页所在目录拼接（相对路径）；
     3) 映射到页面键（<分类>/<实体ID>）；
-    4) 目标不在本次构建范围内时降级为「本站未收录」文本，不产生死链（死链为 0 是硬红线）。"""
+    4) 跨语言目标（data/zh_cn/…）按实体ID 在当前语言里定位；
+    5) 目标不在本次构建范围内时降级为「本站未收录」文本，不产生死链（死链为 0 是硬红线）。"""
     prefix = "data/%s/" % lang
     base_dir = current_rel.rsplit("/", 1)[0] if "/" in current_rel else ""
+    zh_rel_eid, zh_eid_key = zh_index()
 
     def resolve(target):
-        t = target
+        t = target.strip()
+        # Obsidian 源里管道符写作 \| ，去掉转义用的反斜杠
+        t = t.rstrip("\\").strip()
         if t.endswith(".md"):
             t = t[:-3]
+        # 跨语言目标：源路径固定指向 data/zh_cn/…，靠实体ID 在本语言里定位
+        # zh_cn 自身按本地路径解析（它就是源语言）
+        if lang != "zh_cn":
+            for zp in ("data/zh_cn/", "zh_cn/"):
+                if t.startswith(zp):
+                    zeid = zh_rel_eid.get(t[len(zp):])
+                    if zeid and zeid in id_map:
+                        return id_map[zeid]
+                    return t
         if t.startswith(prefix):
             t = t[len(prefix):]
-        elif t.startswith("zh_cn/"):
-            t = t[len("zh_cn/"):]
         if not t.startswith(top_dirs):
             t = (base_dir + "/" + t).replace("//", "/") if base_dir else t
         return mapping.get(t, t)
@@ -136,6 +171,7 @@ def rewrite(text, lang, mapping, stats, current_rel, top_dirs, page_set):
             stats["unresolved"] += 1
             return ('<span class="missing" title="本站未收录该页面">%s<span class="missing-note">（本站未收录）</span></span>' % label)
         stats["resolved"] += 1
+        # 不写 base 前缀：VitePress 渲染时会给站内链接自动加 base
         return "[%s](/pages/%s.html)" % (label, urlq(key))
 
     def repl(m):
@@ -159,14 +195,14 @@ def rewrite(text, lang, mapping, stats, current_rel, top_dirs, page_set):
     return text
 
 
-def write_site(lang, pages, mapping, stats, top_dirs, page_set):
+def write_site(lang, pages, mapping, stats, top_dirs, page_set, id_map, base="/"):
     out_root = BUILD / lang
     for md, rel, eid in pages:
         key = mapping[rel]
         dst = out_root / ("pages/" + key + ".md")
         dst.parent.mkdir(parents=True, exist_ok=True)
         text = md.read_text(encoding="utf-8", errors="ignore")
-        dst.write_text(rewrite(text, lang, mapping, stats, rel, top_dirs, page_set), encoding="utf-8", newline="")
+        dst.write_text(rewrite(text, lang, mapping, stats, rel, top_dirs, page_set, id_map, base), encoding="utf-8", newline="")
         stats["pages"] += 1
         if eid:
             stats["id_pages"] += 1
@@ -197,10 +233,10 @@ def write_legacy_redirects(lang, legacy):
 
 
 def write_home(lang, pages, mapping, stats):
-    base = DATA / lang
+    data_base = DATA / lang
     cats = []
-    if base.exists():
-        for d in sorted(base.iterdir()):
+    if data_base.exists():
+        for d in sorted(data_base.iterdir()):
             if d.is_dir():
                 cats.append((d.name, sum(1 for _ in d.rglob("*.md"))))
     lines = ["---", "layout: home", "---", "", "# %s 知识库" % lang, "", "| 分类 | 页面数 |", "|---|---|"]
@@ -214,10 +250,10 @@ def write_home(lang, pages, mapping, stats):
 
 
 def write_config(lang, pages, mapping):
-    base = DATA / lang
+    data_base = DATA / lang
     groups = []
-    if base.exists():
-        for d in sorted(base.iterdir()):
+    if data_base.exists():
+        for d in sorted(data_base.iterdir()):
             if not d.is_dir():
                 continue
             items = []
@@ -274,12 +310,19 @@ def main():
         print("[build_site] data/%s 下没有 .md" % lang)
         return 1
     mapping, dup, legacy = build_map(pages)
-    base = DATA / lang
-    top_dirs = tuple(sorted(d.name for d in base.iterdir() if d.is_dir())) if base.exists() else ()
+    data_base = DATA / lang
+    top_dirs = tuple(sorted(d.name for d in data_base.iterdir() if d.is_dir())) if data_base.exists() else ()
     stats = {"pages": 0, "id_pages": 0, "resolved": 0, "unresolved": 0, "icons": 0}
+    # 跨语言解析用：实体ID → 本语言页面键
+    id_map = {}
+    for _, rel, eid in pages:
+        if eid:
+            id_map.setdefault(eid, mapping[rel])
+    # 非 zh_cn 的站点部署在 base 下的子目录，内链需带 base 前缀
+    site_base = "/" if lang == "zh_cn" else "/%s/" % lang
     if BUILD.exists():
         shutil.rmtree(BUILD)
-    write_site(lang, pages, mapping, stats, top_dirs, set(mapping.values()))
+    write_site(lang, pages, mapping, stats, top_dirs, set(mapping.values()), id_map, site_base)
     write_legacy_redirects(lang, legacy)
     write_home(lang, pages, mapping, stats)
     write_config(lang, pages, mapping)
