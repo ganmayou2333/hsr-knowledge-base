@@ -1,0 +1,24 @@
+/* 六禁：只用颜色与边框表达层级，不引入圆角、阴影、渐变与外链字体。 */
+:root {
+  --vp-font-family-base: system-ui, 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --vp-c-brand-1: #1f6b5c;
+  --vp-c-brand-2: #2a8573;
+  --vp-c-brand-3: #3aa08c;
+  --vp-c-brand-soft: rgba(31, 107, 92, 0.12);
+}
+.site-mark {
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  border-left: 3px solid var(--vp-c-brand-1);
+  padding-left: 8px;
+}
+.VPButton {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.VPNavBar { backdrop-filter: none; }
+.VPSidebarItem .text { font-weight: 500; }
+.VPDoc h1, .VPDoc h2, .VPDoc h3 { letter-spacing: 0; }
+.vp-doc table { border-collapse: collapse; }
+.vp-doc img { border-radius: 0; }
