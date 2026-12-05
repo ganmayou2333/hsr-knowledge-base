@@ -22,6 +22,7 @@
   document.addEventListener('DOMContentLoaded',function(){
     var b=document.getElementById('theme-toggle');
     if(b) b.addEventListener('click',toggle);
+
     paint();
     // #14-1：--ui-topbar-h 以**实测**为准。CSS 里的 calc 只作首帧 / 无 JS 兜底，
     // 这里量 .topbar 的 offsetHeight 并内联覆盖 :root 变量（改字号、改 padding 都不会失配）。
@@ -36,11 +37,22 @@
       window.addEventListener('resize',syncTopbar,{passive:true});
       if(window.ResizeObserver && bar){ new ResizeObserver(syncTopbar).observe(bar); }
     }catch(e){ /* 老浏览器：保留 CSS 兜底值 */ }
-    // 小屏（≤640px）：默认收起分类导航，避免首屏被导航占满；桌面（>640px）保持展开
+
+    // 分类导航：默认收起（桌面与窄屏一致）——首屏留给正文，用户手动展开的选择按设备记住。
+    // 无 JavaScript 时仍是可展开的 details（展开/收起都不依赖脚本）。
+    // 窄屏（≤640px）强制收起：导航展开会独占整屏。
     try{
-      if(window.matchMedia && window.matchMedia('(max-width:640px)').matches){
-        document.querySelectorAll('.sidenav details[open]').forEach(function(d){ d.removeAttribute('open'); });
-      }
+      var NAV_KEY='hsr-nav-open';
+      var storedNav=null;
+      try{ storedNav=localStorage.getItem(NAV_KEY); }catch(e){}
+      var narrow=window.matchMedia && window.matchMedia('(max-width:640px)').matches;
+      document.querySelectorAll('.sidenav details').forEach(function(d){
+        if(storedNav==='1' && !narrow){ d.setAttribute('open',''); }
+        else { d.removeAttribute('open'); }
+        d.addEventListener('toggle',function(){
+          try{ localStorage.setItem(NAV_KEY, d.open?'1':'0'); }catch(e){}
+        });
+      });
     }catch(e){ /* 老浏览器忽略 */ }
   });
 })();

@@ -81,7 +81,7 @@ def sidenav_html(up, cur_top):
         rows.append(f'<li{cls}><a href="{up}pages/{href}">{label}</a></li>')
     lis = "\n".join(rows)
     return f'''<nav class="sidenav">
-<details open>
+<details>
 <summary>分类导航</summary>
 <ul>
 {lis}
@@ -187,12 +187,17 @@ def md_to_html(md, depth, current_rel=""):
                 buf.append(lines[i]); i += 1
             out.append("<pre><code>"+esc("\n".join(buf))+"</code></pre>"); i += 1; continue
         if line.strip().startswith("|") and i+1 < len(lines) and re.match(r"^\s*\|[\s:|-]+\|\s*$", lines[i+1]):
-            close_all(); out.append("<table><thead>")
+            close_all()
             def split_row(row):
                 row = row.replace("\\|", "\x01")
                 cells = [c.strip().replace("\x01","|") for c in row.strip().strip("|").split("|")]
                 return cells
             cells = split_row(line)
+            # 表格外包 .tscroll：窄屏时横向滚动，宽表（≥5 列）才强制最小宽度。
+            # 结构约束：<table> 之后仍必须紧跟 <thead>（tools/verify_site.py [9]），
+            # 因此滚动容器只能包在 <table> **外面**，不能插在 table 与 thead 之间。
+            wide = " tscroll--wide" if len(cells) >= 5 else ""
+            out.append('<div class="tscroll%s"><table><thead>' % wide)
             out.append("<tr>"+"".join(f"<th>{convert_inline(c, depth, current_rel)}</th>" for c in cells)+"</tr>")
             out.append("</thead><tbody>")
             i += 2
@@ -200,7 +205,7 @@ def md_to_html(md, depth, current_rel=""):
                 cells = split_row(lines[i])
                 out.append("<tr>"+"".join(f"<td>{convert_inline(c, depth, current_rel)}</td>" for c in cells)+"</tr>")
                 i += 1
-            out.append("</tbody></table>"); continue
+            out.append("</tbody></table></div>"); continue
         if line.startswith(">"):
             if not in_quote:
                 close_all(); out.append("<blockquote>"); in_quote=True
@@ -212,7 +217,13 @@ def md_to_html(md, depth, current_rel=""):
             lvl = len(h.group(1)); close_all()
             hid = slug(h.group(2), used_ids)
             ids = f' id="{hid}"' if hid else ""
-            out.append(f"<h{lvl}{ids}>"+convert_inline(h.group(2), depth, current_rel)+f"</h{lvl}>"); i += 1; continue
+            inner = convert_inline(h.group(2), depth, current_rel)
+            if hid and lvl in (2, 3):
+                # 标题锚点：链接**没有文本节点**（"#" 由 CSS 生成），
+                # 因此目录文字不会被锚点污染（目录取标签时剥掉标签）。
+                # h2/h3 标签本身不加任何属性：page_toc 依赖 <h2 id="..."> 的字面量形态。
+                inner += f'<a class="anchor" href="#{hid}" aria-label="链接到本节"></a>'
+            out.append(f"<h{lvl}{ids}>"+inner+f"</h{lvl}>"); i += 1; continue
         if re.match(r"^\s*[-*]\s+", line):
             if in_ol: out.append("</ol>"); in_ol=False
             if not in_ul: out.append("<ul>"); in_ul=True
@@ -268,15 +279,42 @@ def search_summary(body, limit=240):
 
 
 def page_toc(rendered):
-    """Use the renderer's actual heading IDs so duplicate and special headings work."""
-    headings = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', rendered)
-    if len(headings) < 2:
+    """Use the renderer's actual heading IDs so duplicate and special headings work.
+
+    结构：<nav class="page-toc"><details><summary>本页目录</summary><ol>…</ol></details></nav>
+      · <details> 给窄屏一个「顶部可展开目录」（无 JavaScript 也能展开）；
+      · 宽屏由 CSS + toc.js 展开成右侧粘性目录；
+      · h2 为一级条目，h3 收在其下形成二级条目（长文档的定位效率）。
+    """
+    items = []
+    for m in re.finditer(r'<h([23]) id="([^"]+)">(.*?)</h\1>', rendered, re.S):
+        label = html.unescape(re.sub(r"<[^>]*>", "", m.group(3)))
+        items.append((int(m.group(1)), m.group(2), label))
+    if len([i for i in items if i[0] == 2]) < 2:
         return ""
-    links = []
-    for anchor, label in headings:
-        label = html.unescape(re.sub(r"<[^>]*>", "", label))
-        links.append(f'<li><a href="#{esc(anchor)}">{esc(label)}</a></li>')
-    return '<nav class="page-toc" aria-label="本页目录"><details><summary>本页目录</summary><ol>' + "".join(links) + '</ol></details></nav>'
+    parts = []
+    i = 0
+    while i < len(items):
+        lvl, anchor, label = items[i]
+        if lvl == 3 and not parts:
+            # 首个 h3（没有父 h2）按一级条目处理，避免被丢弃
+            parts.append('<li><a href="#%s">%s</a></li>' % (esc(anchor), esc(label)))
+            i += 1
+            continue
+        parts.append('<li><a href="#%s">%s</a>' % (esc(anchor), esc(label)))
+        i += 1
+        kids = []
+        while i < len(items) and items[i][0] == 3:
+            kids.append(items[i])
+            i += 1
+        if kids:
+            parts.append("<ol>")
+            for _, ka, kl in kids:
+                parts.append('<li><a href="#%s">%s</a></li>' % (esc(ka), esc(kl)))
+            parts.append("</ol>")
+        parts.append("</li>")
+    return ('<nav class="page-toc" aria-label="本页目录"><details><summary>本页目录</summary>'
+            '<ol>' + "".join(parts) + '</ol></details></nav>')
 
 # 图标映射：KB 顶层目录 → (SRR icon 子目录, 文件命名, 显示尺寸)
 ICON_CONF = {
@@ -629,6 +667,7 @@ def main():
 <footer class="site-footer">© 米哈游版权所有 · 本站为非官方、非商业同人整理，与 HoYoverse 无关联 · 由 AGPL-3.0 项目（许可仅覆盖代码与编排）hsr-knowledge-base 生成 · 图标数据来自 StarRailRes（AGPL-3.0） · <a class="fb-link" href="https://github.com/ganmayou2333/hsr-knowledge-base/issues/new?title={urlq('[错误反馈] ' + title)}&body={urlq('源文件：data/zh_cn/' + rel)}">报告本页错误</a></footer>
 </main>
 <script src="{up}assets/theme.js"></script>
+<script src="{up}assets/toc.js" defer></script>
 {extra_scripts}
 </body></html>"""
         key = SRC2KEY[rel]

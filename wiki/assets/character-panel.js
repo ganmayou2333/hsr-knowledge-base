@@ -76,6 +76,8 @@
  *      任何异常路径都直接 return，放行浏览器原生跳转（最坏 = 回到没有动画的今天）。
  *   2. 只新增运行时节点（overlay），不改动任何静态内容、不重排网格、不加静态类名。
  *   3. 零依赖、零外链、零新请求；256px 立绘**点播时**才创建 img 元素；
+ *      （D-8，2026-12-04：视觉重做——去掉网格纹理底与整块扫光，改为细线生长 + 错峰淡入；
+ *        状态机、sessionStorage 记账、reduced-motion 直跳、无障碍语义全部不变。）
  *      无立绘角色（缺 avatar 图标的那 4 个）直接走 SVG 剪影，连请求都不发，因此不会出现坏图。
  *   4. 每会话每角色只播一次（sessionStorage 键 hsr-hero-v1）；
  *      存储不可用 / prefers-reduced-motion:reduce → 不播、不记账，直接原生跳转。
@@ -291,8 +293,8 @@
     stage.appendChild(el("p", "hero-hint", "Esc / 点击 跳过"));
     o.appendChild(stage);
 
-    /* 冷光扫过：整层宽度的窄条，由 overlay 的 overflow 裁住 */
-    o.appendChild(el("span", "hero-sweep"));
+    /* D-8：整块冷光扫过 → 顶边细线生长（2px 高光线沿顶边展开） */
+    o.appendChild(el("span", "hero-line"));
     return o;
   }
 
