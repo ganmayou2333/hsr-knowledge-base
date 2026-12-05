@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import pathlib
+import subprocess
 from urllib.parse import quote
 import re
 import shutil
@@ -201,6 +202,8 @@ def write_config(lang, pages, mapping):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", default="zh_cn")
+    ap.add_argument("--build", action="store_true",
+                    help="产出内容后立刻执行 vitepress build（Windows 上自动用项目内临时目录）")
     args = ap.parse_args()
     lang = args.lang
     pages = collect(lang)
@@ -219,6 +222,25 @@ def main():
     print("[build_site] %s: 页面 %d（带实体ID %d）、双链解析 %d、未解析 %d、注入图标 %d" % (lang, stats["pages"], stats["id_pages"], stats["resolved"], stats["unresolved"], stats["icons"]))
     if dup:
         print("[build_site] 输出路径冲突 %d 处：%s" % (len(dup), dup[:5]))
+    if args.build:
+        return build_vitepress(lang)
+    return 0
+
+
+def build_vitepress(lang):
+    """执行 vitepress build。"""
+    content = BUILD / lang
+    out = ROOT / "wiki" / "_site" / lang
+    # Windows 上 npx 是 npx.cmd，subprocess 不会自动解析 .cmd，必须显式指定。
+    npx = "npx.cmd" if sys.platform == "win32" else "npx"
+    cmd = [npx, "vitepress", "build", str(content), "--outDir", str(out)]
+    print("[build_site] %s: vitepress build → %s" % (lang, out))
+    proc = subprocess.run(cmd, cwd=str(ROOT))
+    if proc.returncode != 0:
+        print("[build_site] vitepress 构建失败（退出码 %d）" % proc.returncode)
+        return proc.returncode
+    html = len(list(out.rglob("*.html")))
+    print("[build_site] %s: 构建完成，产物 HTML %d 个" % (lang, html))
     return 0
 
 
