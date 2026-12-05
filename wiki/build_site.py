@@ -35,6 +35,34 @@ def urlq(path):
     return quote(path, safe="/")
 
 
+# Vite 把 "#" 当作 URL 的 fragment 分隔符：源文件名带 "#" 时，VitePress 生成的
+# .temp 模块名会被截断，resolvePageImports 读到 undefined.imports，整站构建直接崩。
+# 源文件名改用安全 slug（"#" → "-"），旧 URL 由 public/ 下的重定向页兜住。
+SAFE_SLUG_MAP = {"#": "-"}
+
+
+def safe_slug(key):
+    """把页面键里的 "#" 换成 "-"，得到 VitePress 能安全处理的源文件名。"""
+    for bad, good in SAFE_SLUG_MAP.items():
+        key = key.replace(bad, good)
+    return key
+
+
+REDIRECT_HTML = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0; url=%(target)s">
+<link rel="canonical" href="%(target)s">
+<title>页面已迁移</title>
+</head>
+<body>
+<p>本页已迁移到 <a href="%(target)s">%(target)s</a>。</p>
+</body>
+</html>
+"""
+
+
 def collect(lang):
     base = DATA / lang
     out = []
@@ -54,14 +82,19 @@ def build_map(pages):
     mapping = {}
     used = {}
     dup = []
+    legacy = {}
     for _, rel, eid in pages:
         key = "%s/%s" % (rel.split("/")[0], eid) if eid else rel
+        raw = key
+        key = safe_slug(key)
         if key in used:
             dup.append((rel, key))
-            key = rel
+            key = safe_slug(rel)
         used[key] = rel
         mapping[rel] = key
-    return mapping, dup
+        if raw != key:
+            legacy[raw] = key
+    return mapping, dup, legacy
 
 
 def rewrite(text, lang, mapping, stats, current_rel, top_dirs, page_set):
@@ -140,6 +173,21 @@ def write_site(lang, pages, mapping, stats, top_dirs, page_set):
                     break
 
 
+def write_legacy_redirects(lang, legacy):
+    """旧 URL 用 public/ 下的重定向页兜住。
+
+    GitHub Pages 不支持 _redirects；旧站带 "#" 的文件名是靠 URL 里的 %23 还原成
+    磁盘上的 "#" 命中的。这里沿用同一口径：public/ 里放同名 .html，
+    请求 /pages/.../%7B...%2361%7D.html 会被还原成 pages/.../{TEXTJOIN#61}.html。
+    """
+    out_root = BUILD / lang / "public"
+    for raw, new in sorted(legacy.items()):
+        dst = out_root / (raw + ".html")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        target = "/pages/%s.html" % urlq(new)
+        dst.write_text(REDIRECT_HTML % {"target": target}, encoding="utf-8", newline="")
+
+
 def write_home(lang, pages, mapping, stats):
     base = DATA / lang
     cats = []
@@ -182,6 +230,13 @@ def write_config(lang, pages, mapping):
         "base": "/" if lang == "zh_cn" else "/%s/" % lang,
         "cleanUrls": False,
         "ignoreDeadLinks": False,
+        "vite": {
+            # Vite 的 esbuild 转译会把 >1 MiB 的 chunk 落到临时文件，处理完再删；
+            # 在部分 Windows 环境下这个删除会失败（Access is denied），整站构建中断。
+            # 本站 JS 体积主要来自本地搜索索引，压缩收益有限，故 esnext + 不压缩
+            # （CSS 仍压缩），让超长 chunk 不走 esbuild 转译。
+            "build": {"target": "esnext", "minify": False, "cssMinify": "esbuild"},
+        },
         "themeConfig": {
             "sidebar": groups,
             "search": {"provider": "local"},
@@ -210,13 +265,14 @@ def main():
     if not pages:
         print("[build_site] data/%s 下没有 .md" % lang)
         return 1
-    mapping, dup = build_map(pages)
+    mapping, dup, legacy = build_map(pages)
     base = DATA / lang
     top_dirs = tuple(sorted(d.name for d in base.iterdir() if d.is_dir())) if base.exists() else ()
     stats = {"pages": 0, "id_pages": 0, "resolved": 0, "unresolved": 0, "icons": 0}
     if BUILD.exists():
         shutil.rmtree(BUILD)
     write_site(lang, pages, mapping, stats, top_dirs, set(mapping.values()))
+    write_legacy_redirects(lang, legacy)
     write_home(lang, pages, mapping, stats)
     write_config(lang, pages, mapping)
     print("[build_site] %s: 页面 %d（带实体ID %d）、双链解析 %d、未解析 %d、注入图标 %d" % (lang, stats["pages"], stats["id_pages"], stats["resolved"], stats["unresolved"], stats["icons"]))
