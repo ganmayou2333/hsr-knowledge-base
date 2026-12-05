@@ -39,6 +39,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
   const manifest = window.SHARD_MANIFEST || null;
   const shards = (manifest && manifest.shards) || [];
   const FULL_MIN = 5;              // 轻量索引命中少于这个数才启动全文加载
+  const FULL_MIN_LEN = 2;          // 关键词至少 2 个字符才启动全文加载：
+                                   // 单字符（多为错别字）不该拉起 6.3 MB 全文索引
   let fullItems = null;
   let fullStarted = false;
   let fullDone = false;
@@ -163,9 +165,10 @@ document.addEventListener('DOMContentLoaded', ()=>{
       ? ' · 全文分片 ' + fullLoaded + '/' + shards.length + (fullFailed ? '（' + fullFailed + ' 片加载失败）' : '')
       : '';
     if(matched.length === 0){
+      const canDeep = nq.length >= FULL_MIN_LEN;
       say('没有匹配「'+q+'」。试试：类别名（如 物品）、实体名（如 真珠）、或英文名（如 Pearl）。'
-          + (fullStarted ? shardInfo : ' · 正在补全全文索引…'));
-      if(!fullStarted) startFull();
+          + (fullStarted ? shardInfo : (canDeep ? ' · 正在补全全文索引…' : '')));
+      if(!fullStarted && canDeep) startFull();
       return;
     }
     if(matched.length > 50){
@@ -173,8 +176,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
     } else {
       say('找到 ' + matched.length + ' 条结果' + shardInfo);
     }
-    // 命中不足 → 后台补全全文索引（PR③）
-    if(matched.length < FULL_MIN && !fullStarted){
+    // 命中不足 → 后台补全全文索引（PR③）。关键词过短时不启动，避免错别字拉起全量分片。
+    if(matched.length < FULL_MIN && !fullStarted && nq.length >= FULL_MIN_LEN){
       startFull();
     }
   }
