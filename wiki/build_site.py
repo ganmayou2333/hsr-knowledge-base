@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import pathlib
+from urllib.parse import quote
 import re
 import shutil
 import sys
@@ -26,6 +27,11 @@ ID_RE = re.compile(r"^>\s*实体ID[:：]\s*(\d+)\s*$", re.M)
 WIKILINK_RE = re.compile(r"\[\[([^\[\]]+?)\]\]")
 MD_LINK_RE = re.compile(r"(?<!!)\[([^\]\n]+?)\]\(([^)\s]+)(?:\s+&quot;[^&quot;]*&quot;)?\)")
 SPLIT_RE = re.compile(r"\\?\|")
+
+
+def urlq(path):
+    """URL 编码路径：中文与特殊字符需编码，否则与产物路径对不上（与现有生成器同一口径）。"""
+    return quote(path, safe="/")
 
 
 def collect(lang):
@@ -89,7 +95,7 @@ def rewrite(text, lang, mapping, stats, current_rel, top_dirs, page_set):
             stats["unresolved"] += 1
             return ('<span class="missing" title="本站未收录该页面">%s<span class="missing-note">（本站未收录）</span></span>' % label)
         stats["resolved"] += 1
-        return "[%s](/pages/%s.html)" % (label, key)
+        return "[%s](/pages/%s.html)" % (label, urlq(key))
 
     def repl(m):
         parts = SPLIT_RE.split(m.group(1), maxsplit=1)
@@ -103,7 +109,7 @@ def rewrite(text, lang, mapping, stats, current_rel, top_dirs, page_set):
             return ('<span class="missing" title="本站未收录该页面">%s<span class="missing-note">（本站未收录）</span></span>' % (label or target))
         stats["resolved"] += 1
         text_label = label if label else key.split("/")[-1]
-        return "[%s](/pages/%s.html)" % (text_label, key)
+        return "[%s](/pages/%s.html)" % (text_label, urlq(key))
 
     text = MD_LINK_RE.sub(repl_md, text)
     text = WIKILINK_RE.sub(repl, text)
