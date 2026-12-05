@@ -81,7 +81,7 @@ def sidenav_html(up, cur_top):
         rows.append(f'<li{cls}><a href="{up}pages/{href}">{label}</a></li>')
     lis = "\n".join(rows)
     return f'''<nav class="sidenav">
-<details open>
+<details>
 <summary>分类导航</summary>
 <ul>
 {lis}
