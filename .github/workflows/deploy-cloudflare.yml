@@ -19,11 +19,22 @@ jobs:
           python-version: '3.11'
       - name: Sparse clone SRR (icon/ only, pinned commit)
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/Mar-7th/StarRailRes.git .srr
+          # 图标来自第三方仓库（AGPL-3.0 StarRailRes）。上游不可达时按 ADR-0015 的约定降级：
+          # 站点以占位图继续构建，不让必需的检查或发布因为第三方素材失效而中断。
+          PINNED_SHA=dbe8cdfcfb0bf657b9fe1cf92d5537f118ccb487
+          if ! git clone --depth 1 --filter=blob:none --sparse https://github.com/Mar-7th/StarRailRes.git .srr; then
+            echo "::error::图标源不可达：无法克隆 StarRailRes（固定提交 $PINNED_SHA）。站点将以占位图降级继续构建——这是第三方素材仓库的可用性问题，不是本仓库的内容错误。"
+            rm -rf .srr
+            exit 0
+          fi
           cd .srr
           git sparse-checkout set icon
-          git fetch --depth 1 origin dbe8cdfcfb0bf657b9fe1cf92d5537f118ccb487
-          git checkout dbe8cdfcfb0bf657b9fe1cf92d5537f118ccb487
+          if ! git fetch --depth 1 origin "$PINNED_SHA" || ! git checkout "$PINNED_SHA"; then
+            echo "::error::图标源不可达：固定提交 $PINNED_SHA 已取不到（上游改名、删除或改了权限）。已丢弃未固定的克隆，站点将以占位图降级继续构建。"
+            cd "$GITHUB_WORKSPACE"
+            rm -rf .srr
+            exit 0
+          fi
       - name: Copy needed icons
         run: python wiki/copy_icons.py
       - name: Build wiki
