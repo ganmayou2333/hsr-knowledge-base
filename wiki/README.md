@@ -14,7 +14,7 @@ python wiki/build_wiki.py
 ## 目录
 
 - `index.html` 首页（搜索 + 导航）
-- `assets/` 样式与脚本
+- `assets/` 样式与脚本（`style.css` 全站样式、`app.js` 首页搜索、`theme.js` 主题、`toc.js` 内容页目录）
 - `build_wiki.py` 生成器（扫描 `data/zh_cn/` 全量 md）
 - `pages/`（生成物，已 gitignore）
 - `data/titles.js`、`data/link_report.js`（生成物，已 gitignore）
@@ -25,6 +25,13 @@ python wiki/build_wiki.py
 - `.github/workflows/pages.yml` 在 push 到 `main` 时先运行质量检查，通过后浅克隆 SRR → copy_icons.py → build_wiki.py 并发布。PR 也运行相同的质量检查；是否阻止合并取决于仓库的保护规则。
 - 首次需在仓库 Settings → Pages 选 GitHub Actions 来源。
 - 图标当前在构建时从 StarRailRes 拉取，**不随仓库分发**。StarRailRes 的目标用途为**核验**图标引用；该变更尚未落到 `copy_icons.py` 与 `pages.yml`。
+
+## 内容页阅读层
+
+- **目录**：生成器按页面真实的 `h2`/`h3` 锚点产出「本页目录」（`nav.page-toc`）。视口 ≥1200px 时它变成**右侧粘性目录**（跟随滚动，`assets/toc.js` 负责展开与标记当前章节）；窄屏时是正文上方的**可折叠目录**，不依赖 JavaScript 也能展开。
+- **长文排版**：正文行宽 72ch、行高 1.75，段落与标题间距按纸面长文重排；标题带可点锚点（`#` 由样式生成，不污染目录文字）。
+- **宽表**：表格外包 `div.tscroll`；≥5 列的宽表在窄屏才启用横向滚动（桌面上不产生滚动容器，粘性表头因此继续有效）。`<table>` 与 `<thead>` 仍必须紧邻——`tools/verify_site.py` 的 `[9]` 会核对。
+- **打印**：打印态是**纯文档**——隐藏顶栏、侧边栏与搜索等交互件，目录展开为静态章节列表。
 
 ## 搜索与检查
 
@@ -37,9 +44,10 @@ python wiki/build_wiki.py
 python tools/check_quality.py
 python tools/verify_site.py
 python tools/verify_docs.py
-python -m unittest tools.test_wiki_search tools.test_quality_gate tools.test_preview_review tools.test_preview_review_server tools.test_preview_artifact tools.test_package_preview tools.test_preview_bundle tools.test_stage_preview tools.test_trusted_quality tools.test_preview_catalog tools.test_reconcile_previews tools.test_preview_release tools.test_verify_preview_publication -v
+python -m unittest tools.test_wiki_search tools.test_content_reading tools.test_quality_gate tools.test_preview_review tools.test_preview_review_server tools.test_preview_artifact tools.test_package_preview tools.test_preview_bundle tools.test_stage_preview tools.test_trusted_quality tools.test_preview_catalog tools.test_reconcile_previews tools.test_preview_release tools.test_verify_preview_publication -v
 node --check wiki/assets/app.js
 node --check wiki/assets/home.js
+node --check wiki/assets/toc.js
 node --check preview_shell/shell.js
 node --check preview_shell/frame.js
 $env:WIKI_BROWSER = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'

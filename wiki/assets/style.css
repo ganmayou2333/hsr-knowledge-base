@@ -748,3 +748,82 @@ hr{border:0;border-top:var(--ui-hair) solid var(--ui-line);margin:var(--sp-6) 0}
   .dash-cell::before,.dash-cell::after,.ccard::before,.ccard::after,
   .chip::before,.chip::after{background:transparent}
 }
+/* ===================================================================
+   §4 内容页阅读层（纸面长文 · 2026-12-04 设计共识 D-6/D-7/D-9）
+   -------------------------------------------------------------------
+   纪律（同全站）：直角、细线、唯一强调色；不用投影类属性、不用渐变函数；
+   动效只用 opacity/transform；交互元素自身不裁剪，焦点圈保持完整。
+   =================================================================== */
+
+/* ---- §4.1 表格滚动容器 ----
+   .tscroll 由生成器输出，包在 <table> **外面**（table 与 thead 仍紧邻，
+   满足 tools/verify_site.py [9]）。宽表（≥5 列）在窄屏才启用横向滚动，
+   桌面上不产生滚动容器，sticky 表头因此继续有效。 */
+.tscroll{margin:var(--sp-5) 0}
+.tscroll > table{margin:0}
+@media (max-width:640px){
+  .tscroll--wide{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tscroll--wide > table{min-width:560px}
+}
+
+/* ---- §4.2 纸面长文排版（正文层：弱装饰、行长 72ch、行高 1.75） ---- */
+.prose{line-height:1.75}
+.prose p{margin:0 0 18px}
+.prose h2{margin:var(--sp-6) 0 var(--sp-4)}
+.prose h2:first-child{margin-top:0}
+.prose h3{margin:var(--sp-5) 0 var(--sp-2)}
+.prose ul,.prose ol{margin:0 0 18px;padding-left:1.6em}
+.prose li{margin:0 0 6px}
+.prose hr{margin:var(--sp-6) 0}
+
+/* ---- §4.3 标题锚点（链接无文本节点，"#" 由 CSS 生成，目录文字不受污染） ---- */
+.prose h2,.prose h3{position:relative}
+.anchor{opacity:0;margin-left:.4em;text-decoration:none;color:var(--ui-hi);
+  transition:opacity var(--t-2) var(--ease)}
+.anchor::before{content:"#"}
+.prose h2:hover .anchor,.prose h3:hover .anchor,.anchor:focus-visible{opacity:1}
+
+/* ---- §4.4 本页目录：窄屏是顶部可展开块，宽屏是右侧粘性栏 ---- */
+.page-toc{max-width:none;margin:var(--sp-4) 0;padding:var(--sp-3) var(--sp-4);
+  background:var(--ui-panel);border:var(--ui-hair) solid var(--ui-line)}
+.page-toc > details > summary{cursor:pointer;font-size:var(--fs-2);font-weight:700;
+  color:var(--ui-ink)}
+.page-toc > details > ol{margin:var(--sp-3) 0 0;padding-left:1.4em;columns:1}
+.page-toc > details > ol ol{margin:var(--sp-1) 0 0;padding-left:1.2em}
+.page-toc li{margin:2px 0;padding:0;break-inside:avoid}
+.page-toc a{color:var(--ui-ink);text-decoration:none}
+.page-toc a:hover{color:var(--ui-hi);text-decoration:underline;text-underline-offset:2px}
+.page-toc a[aria-current="true"]{color:var(--ui-hi);font-weight:700}
+.page-toc ol ol a{color:var(--ui-ink-2);font-size:var(--fs-1)}
+
+/* 宽屏（≥1200px）：目录变成右侧粘性栏，贴右栏边缘，滚动时跟随 */
+@media (min-width:1200px){
+  body:has(.page-toc){max-width:1240px}
+  main:has(.page-toc){display:grid;grid-template-columns:minmax(0,760px) 240px;
+    column-gap:var(--sp-6);justify-content:center;align-items:start}
+  main:has(.page-toc) > *{grid-column:1}
+  main:has(.page-toc) > .page-toc{grid-column:2;grid-row:1 / span 100;
+    position:sticky;top:calc(var(--ui-topbar-h) + var(--sp-4));align-self:start;
+    max-height:calc(100vh - var(--ui-topbar-h) - var(--sp-6));overflow-y:auto;
+    margin:0;padding:0 0 0 var(--sp-4);background:none;border:0;
+    border-left:var(--ui-hair) solid var(--ui-line)}
+  /* 右侧栏常驻展开：隐藏 summary，并让 details 内容可见（两条写法各覆盖一类浏览器） */
+  .page-toc > details > summary{display:none}
+  .page-toc > details::details-content{content-visibility:visible}
+  .page-toc > details > ol{display:block;margin:0}
+}
+
+/* ---- §4.5 打印：纯文档（隐藏交互件，目录展开为静态列表） ---- */
+@media print{
+  main:has(.page-toc){display:block}
+  .page-toc{display:block;max-width:none;margin:0 0 18pt;padding:0;border:0;background:none;
+    break-inside:avoid}
+  .page-toc > details > summary{display:none}
+  .page-toc > details::details-content{content-visibility:visible}
+  .page-toc > details > ol{display:block;columns:2;margin:0;padding-left:1.4em}
+  .page-toc > details > ol ol{columns:1}
+  .page-toc a{color:#000;text-decoration:none}
+  .tscroll{overflow:visible}
+  .tscroll--wide > table{min-width:0}
+  table thead th{position:static}
+}
