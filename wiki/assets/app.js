@@ -1,4 +1,5 @@
 // 零依赖标题、路径与正文摘要搜索（惰性索引 · ?q= 深链/返回恢复 · listbox 语义）。
+// PR③：轻量索引（标题/路径/摘要）命中不足时，按类目懒加载全文分片并增量重算。
 document.addEventListener('DOMContentLoaded', ()=>{
   const box = document.getElementById('search');
   const res = document.getElementById('results');
@@ -23,7 +24,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 
   // 归一化：小写 + 全角空格(\u3000)当普通空格
   const norm = s => String(s).toLowerCase().replace(/\u3000/g,' ');
-  const esc = s => String(s).replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const esc = s => String(s).replace(/[&<>\"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[m]));
 
   // 惰性索引：载入只保留 titles.js 的原始数组引用，首次检索时才构建。
   let items = null;
@@ -32,6 +33,61 @@ document.addEventListener('DOMContentLoaded', ()=>{
       t, title: norm(t.title), path: norm(t.path), summary: norm(t.summary || '')
     }));
     return items;
+  }
+
+  // ---- 全文分片（PR③）：命中不足时才启动，按类目逐片加载 ----
+  const manifest = window.SHARD_MANIFEST || null;
+  const shards = (manifest && manifest.shards) || [];
+  const FULL_MIN = 5;              // 轻量索引命中少于这个数才启动全文加载
+  let fullItems = null;
+  let fullStarted = false;
+  let fullDone = false;
+  let fullFailed = 0;
+  let fullLoaded = 0;
+  let lastQuery = '';
+
+  function fullIndex(){
+    if(!fullItems) fullItems = [];
+    return fullItems;
+  }
+
+  // 用 <script> 注入加载分片：file:// 下也能工作（不依赖 fetch）
+  function loadShard(shard){
+    return new Promise(resolve=>{
+      const s = document.createElement('script');
+      s.src = shard.file;
+      s.onload = ()=>resolve(true);
+      s.onerror = ()=>resolve(false);
+      document.head.appendChild(s);
+    });
+  }
+
+  async function loadAllShards(){
+    for(let i=0;i<shards.length;i++){
+      const ok = await loadShard(shards[i]);
+      if(ok){
+        const arr = (window.SHARDS||{})[shards[i].id] || [];
+        const list = fullIndex();
+        for(let j=0;j<arr.length;j++){
+          const it = arr[j];
+          list.push({
+            t: { path: it.path, title: it.title, category: shards[i].category, summary: '' },
+            title: norm(it.title), path: norm(it.path), summary: '', text: norm(it.text || '')
+          });
+        }
+      } else {
+        fullFailed++;
+      }
+      fullLoaded = i+1;
+      if(lastQuery) render(lastQuery);   // 每片到达后增量重算
+    }
+    fullDone = true;
+  }
+
+  function startFull(){
+    if(fullStarted || fullDone || !shards.length) return;
+    fullStarted = true;
+    loadAllShards();
   }
 
   let liNodes = [];
@@ -47,17 +103,24 @@ document.addEventListener('DOMContentLoaded', ()=>{
     cur = -1;
     box.setAttribute('aria-expanded','false');
     box.removeAttribute('aria-activedescendant');
-    say('');
   }
   function render(q){
     clear();
+    lastQuery = q;
     const nq = norm(q).trim();
     if(!nq) return;
-    const matched = index().filter(it=> it.title.includes(nq) || it.path.includes(nq) || it.summary.includes(nq))
-      .sort((a,b)=>{
-        const rank = it => it.title === nq ? 0 : it.title.includes(nq) ? 1 : it.path.includes(nq) ? 2 : 3;
-        return rank(a) - rank(b);
-      });
+    const light = index().filter(it=> it.title.includes(nq) || it.path.includes(nq) || it.summary.includes(nq));
+    // 全文命中（分片已加载的部分）
+    const deep = fullIndex().filter(it=> it.text.includes(nq));
+    // 去重：同一页可能同时命中轻量与全文索引
+    const seen = {};
+    const matched = [];
+    light.forEach(it=>{ if(!seen[it.t.path]){ seen[it.t.path]=1; matched.push(it); } });
+    deep.forEach(it=>{ if(!seen[it.t.path]){ seen[it.t.path]=1; matched.push(it); } });
+    matched.sort((a,b)=>{
+      const rank = it => it.title === nq ? 0 : it.title.includes(nq) ? 1 : it.path.includes(nq) ? 2 : 3;
+      return rank(a) - rank(b);
+    });
     const hits = matched.slice(0,50);
     hits.forEach((h,i)=>{
       const li = document.createElement('li');
@@ -71,14 +134,32 @@ document.addEventListener('DOMContentLoaded', ()=>{
       liNodes.push(li);
       res.appendChild(li);
     });
+    // 状态行：计数 + 分片进度（PR③）
+    const shardInfo = fullStarted
+      ? ' · 全文分片 ' + fullLoaded + '/' + shards.length + (fullFailed ? '（' + fullFailed + ' 片加载失败）' : '')
+      : '';
+    if(matched.length === 0 && !fullStarted){
+      // 空态：给出可操作提示，并说明正在补全全文索引
+      say('正在检索全文索引…（' + shards.length + ' 个类目分片）');
+      startFull();
+      return;
+    }
     if(matched.length === 0){
-      // 空态：给出可操作提示（不只是「无结果」）
-      say('没有匹配「'+q+'」。试试：类别名（如 物品）、实体名（如 真珠）、或英文名（如 Pearl）。');
+      say('没有匹配「'+q+'」。试试：类别名（如 物品）、实体名（如 真珠）、或英文名（如 Pearl）。' + shardInfo);
     } else if(matched.length > 50){
-      // 结果计数 + 截断提示（两者都在 #resultmeta，不进 listbox）
-      say('共 ' + matched.length + ' 条，显示前 50 条 · 还有 '+(matched.length-50)+' 条，请缩小关键词');
-    } else say('找到 ' + matched.length + ' 条结果');
+      say('共 ' + matched.length + ' 条，显示前 50 条 · 还有 '+(matched.length-50)+' 条，请缩小关键词' + shardInfo);
+    } else {
+      say('找到 ' + matched.length + ' 条结果' + shardInfo);
+    }
+    // 命中不足 → 后台补全全文索引（PR③）
+    if(matched.length < FULL_MIN && !fullStarted){
+      say(sayText(matched.length) + ' · 正在补全全文索引…');
+      startFull();
+    }
     if(liNodes.length) box.setAttribute('aria-expanded','true');
+  }
+  function sayText(n){
+    return '找到 ' + n + ' 条结果';
   }
   // 键盘移动高亮：同步 aria-selected / aria-activedescendant，并保证可见
   function move(d){
