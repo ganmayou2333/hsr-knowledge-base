@@ -1,6 +1,6 @@
 # 设计系统 · 站点实例（hsr-knowledge-base）
 
-> 权威级别：**站点实例**。基线在 Wikiforge 模板仓库 `design-system/wikiforge/MASTER.md`。
+> 权威级别：**站点实例**。基线在织识（Wikiloom）模板仓库 `design-system/wikiloom/MASTER.md`。
 > 本文件**只写该站点的令牌覆盖值、特例与验收命令**；通用规则见基线。冲突时以本文件显式写出的「覆盖」为准，并回基线登记。
 
 - 基线版本：0.1.0
