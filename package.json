@@ -7,8 +7,9 @@
   "description": "《崩坏：星穹铁道》非官方数据知识库站点：VitePress 构建流水线（内容检查 → 死链归零 → Pages 发布）",
   "scripts": {
     "site:generate": "python wiki/build_site.py --lang zh_cn",
-    "site:build": "npm run site:generate && vitepress build wiki/_content/zh_cn --outDir wiki/_site/zh_cn",
-    "site:preview": "vitepress preview wiki/_content/zh_cn --outDir wiki/_site/zh_cn"
+    "site:build": "python wiki/build_site.py --lang zh_cn --build",
+    "site:build:all": "node scripts/build_all_langs.mjs",
+    "site:preview": "vitepress preview wiki/_content/zh_cn"
   },
   "devDependencies": {
     "terser": "^5.51.4",

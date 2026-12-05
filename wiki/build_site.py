@@ -231,19 +231,106 @@ def write_legacy_redirects(lang, legacy, base="/"):
         dst.write_text(REDIRECT_HTML % {"target": target}, encoding="utf-8", newline="")
 
 
+# 语言代码 → 显示名
+LANG_NAMES = {
+    "zh_cn": "简体中文",
+    "zh_tw": "繁體中文",
+    "en_us": "English",
+    "ja_jp": "日本語",
+    "ko_kr": "한국어",
+}
+
+
+# 首页分类入口：显示名 → 分类目录名 → 索引页源路径
+HOME_CATEGORIES = [
+    ("character", "角色"),
+    ("lightcone", "光锥"),
+    ("relic", "遗器"),
+    ("items", "物品"),
+    ("simulated", "模拟宇宙"),
+    ("quest", "剧情"),
+    ("events", "活动"),
+    ("enemies", "敌人"),
+    ("stages", "关卡"),
+    ("rules", "规则"),
+    ("worldview", "世界观"),
+]
+
+
 def write_home(lang, pages, mapping, stats):
+    """生成首页。
+
+
+    分类入口按分类目录下的索引页定位（索引页在 zh_cn 里是固定文件名，其他语言
+
+    目录下的文件名随翻译变化，故按目录内第一个 .md 定位该语言的索引页）。
+    """
     data_base = DATA / lang
     cats = []
     if data_base.exists():
         for d in sorted(data_base.iterdir()):
             if d.is_dir():
-                cats.append((d.name, sum(1 for _ in d.rglob("*.md"))))
-    lines = ["---", "layout: home", "---", "", "# %s 知识库" % lang, "", "| 分类 | 页面数 |", "|---|---|"]
+                n = sum(1 for _ in d.rglob("*.md"))
+                if n:
+                    cats.append((d.name, n))
+    # 分类 → 索引页：取该分类下第一层里与分类同名的 .md，没有则取任一页
+    index_of = {}
+    for name, _n in cats:
+        d = data_base / name
+        same = d / (name + ".md")
+        if same.exists():
+            index_of[name] = same.relative_to(data_base).with_suffix("").as_posix()
+            continue
+        first = sorted(d.glob("*.md"))
+        if first:
+            index_of[name] = first[0].relative_to(data_base).with_suffix("").as_posix()
+    # 主入口取第一个有索引页的分类
+    entry = ""
+    for cat, _label in HOME_CATEGORIES:
+        if cat in index_of:
+            entry = "/pages/%s.html" % mapping[index_of[cat]]
+            break
+    lines = [
+        "---",
+        "layout: home",
+        "---",
+        "",
+        "hero:",
+        "  name: %s 知识库" % LANG_NAMES.get(lang, lang),
+        "  text: 《崩坏：星穹铁道》非官方资料档案",
+        "  tagline: 角色、物品、光锥、遗器与剧情时间线，按分类索引逐层查阅。",
+        "  actions:",
+        "    - theme: brand",
+        "      text: 开始浏览",
+        "      link: %s" % (entry or "/"),
+        "",
+        "features:",
+    ]
+    for cat, label in HOME_CATEGORIES:
+        if cat not in index_of:
+            continue
+        n = dict(cats).get(cat, 0)
+        lines += [
+            "    - title: %s" % label,
+            "      link: /pages/%s.html" % mapping[index_of[cat]],
+            "      details: %d 页" % n,
+        ]
+    lines += [
+        "",
+        "## 全部分类",
+        "",
+        "| 分类 | 页面数 |",
+        "|---|---|",
+    ]
     for name, n in cats:
-        idx = mapping.get(name)
-        link = "[%s](/pages/%s.html)" % (name, idx) if idx else name
+        idx = index_of.get(name)
+        link = "[%s](/pages/%s.html)" % (name, mapping[idx]) if idx else name
         lines.append("| %s | %d |" % (link, n))
-    lines += ["", "合计 %d 页，其中 %d 页带实体ID。" % (stats["pages"], stats["id_pages"]), ""]
+    lines += [
+        "",
+        "合计 %d 页，其中 %d 页带实体ID。" % (stats["pages"], stats["id_pages"]),
+        "",
+    ]
     (BUILD / lang / "index.md").parent.mkdir(parents=True, exist_ok=True)
     (BUILD / lang / "index.md").write_text("\n".join(lines), encoding="utf-8", newline="")
 
