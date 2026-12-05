@@ -216,7 +216,7 @@ def write_site(lang, pages, mapping, stats, top_dirs, page_set, id_map, base="/"
                     break
 
 
-def write_legacy_redirects(lang, legacy):
+def write_legacy_redirects(lang, legacy, base="/"):
     """旧 URL 用 public/ 下的重定向页兜住。
 
     GitHub Pages 不支持 _redirects；旧站带 "#" 的文件名是靠 URL 里的 %23 还原成
@@ -224,7 +224,6 @@ def write_legacy_redirects(lang, legacy):
     请求 /pages/.../%7B...%2361%7D.html 会被还原成 pages/.../{TEXTJOIN#61}.html。
     """
     out_root = BUILD / lang / "public" / "pages"
-    base = "/" if lang == "zh_cn" else "/%s/" % lang
     for raw, new in sorted(legacy.items()):
         dst = out_root / (raw + ".html")
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -249,7 +248,7 @@ def write_home(lang, pages, mapping, stats):
     (BUILD / lang / "index.md").write_text("\n".join(lines), encoding="utf-8", newline="")
 
 
-def write_config(lang, pages, mapping):
+def write_config(lang, pages, mapping, base="/"):
     data_base = DATA / lang
     groups = []
     if data_base.exists():
@@ -271,7 +270,7 @@ def write_config(lang, pages, mapping):
         "title": "%s 知识库" % lang,
         "description": "由新生成系统产出",
         "lang": "zh-CN" if lang == "zh_cn" else lang,
-        "base": "/" if lang == "zh_cn" else "/%s/" % lang,
+        "base": base,
         "cleanUrls": False,
         "ignoreDeadLinks": False,
         "vite": {
@@ -303,6 +302,10 @@ def main():
     ap.add_argument("--lang", default="zh_cn")
     ap.add_argument("--build", action="store_true",
                     help="产出内容后立刻执行 vitepress build（Windows 上自动用项目内临时目录）")
+    ap.add_argument("--base", default=None,
+                    help="站点 base 前缀，默认：zh_cn 为 /，其他语言为 /<lang>/")
+    ap.add_argument("--out-root", default=None,
+                    help="构建产物根目录，默认 wiki/_site；多语言镜像时用它统一摆放")
     args = ap.parse_args()
     lang = args.lang
     pages = collect(lang)
@@ -318,26 +321,28 @@ def main():
     for _, rel, eid in pages:
         if eid:
             id_map.setdefault(eid, mapping[rel])
-    # 非 zh_cn 的站点部署在 base 下的子目录，内链需带 base 前缀
-    site_base = "/" if lang == "zh_cn" else "/%s/" % lang
+    # 非 zh_cn 的站点部署在 base 下的子目录
+    site_base = args.base if args.base is not None else ("/" if lang == "zh_cn" else "/%s/" % lang)
     if BUILD.exists():
         shutil.rmtree(BUILD)
     write_site(lang, pages, mapping, stats, top_dirs, set(mapping.values()), id_map, site_base)
-    write_legacy_redirects(lang, legacy)
+    write_legacy_redirects(lang, legacy, site_base)
     write_home(lang, pages, mapping, stats)
-    write_config(lang, pages, mapping)
+    write_config(lang, pages, mapping, site_base)
     print("[build_site] %s: 页面 %d（带实体ID %d）、双链解析 %d、未解析 %d、注入图标 %d" % (lang, stats["pages"], stats["id_pages"], stats["resolved"], stats["unresolved"], stats["icons"]))
     if dup:
         print("[build_site] 输出路径冲突 %d 处：%s" % (len(dup), dup[:5]))
     if args.build:
-        return build_vitepress(lang)
+        return build_vitepress(lang, args.out_root)
     return 0
 
 
-def build_vitepress(lang):
+def build_vitepress(lang, out_root=None):
     """执行 vitepress build。"""
     content = BUILD / lang
-    out = ROOT / "wiki" / "_site" / lang
+    root = pathlib.Path(out_root) if out_root else (ROOT / "wiki" / "_site")
+    # zh_cn 放在产物根，其他语言放在同名子目录，与线上目录结构一致
+    out = root if lang == "zh_cn" else root / lang
     # Windows 上 npx 是 npx.cmd，subprocess 不会自动解析 .cmd，必须显式指定。
     npx = "npx.cmd" if sys.platform == "win32" else "npx"
     cmd = [npx, "vitepress", "build", str(content), "--outDir", str(out)]

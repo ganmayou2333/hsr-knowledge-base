@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.11"}
+      - uses: actions/setup-node@v7
+        with: {node-version: "22"}
       - name: Sparse clone SRR (icon/ only, pinned commit)
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/Mar-7th/StarRailRes.git .srr
@@ -30,11 +32,18 @@ jobs:
           git checkout dbe8cdfcfb0bf657b9fe1cf92d5537f118ccb487
       - name: Copy needed icons
         run: python wiki/copy_icons.py
-      - name: Build wiki
-        run: python wiki/build_wiki.py
+      - name: Install build dependencies
+        run: npm ci
+      - name: Build site (five languages)
+        run: |
+          for lang in zh_cn zh_tw en_us ja_jp ko_kr; do
+            base="/hsr-knowledge-base/"
+            if [ "$lang" != "zh_cn" ]; then base="/hsr-knowledge-base/$lang/"; fi
+            python wiki/build_site.py --lang "$lang" --build --base "$base" --out-root wiki/_site
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: wiki
+          path: wiki/_site
   deploy:
     needs: build
     runs-on: ubuntu-latest
