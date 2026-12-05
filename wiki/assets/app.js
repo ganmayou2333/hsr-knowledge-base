@@ -79,7 +79,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
         fullFailed++;
       }
       fullLoaded = i+1;
-      if(lastQuery) render(lastQuery);   // 每片到达后增量重算
+      // 每片到达后增量重算；重算必须保留键盘高亮（见 restoreSelection）
+      if(lastQuery) render(lastQuery);
     }
     fullDone = true;
   }
@@ -104,13 +105,33 @@ document.addEventListener('DOMContentLoaded', ()=>{
     box.setAttribute('aria-expanded','false');
     box.removeAttribute('aria-activedescendant');
   }
+
+  // 键盘焦点保护：后台分片到达会触发重算，重算后必须把高亮恢复到同一个结果上，
+  // 否则「↑↓ 选中 → Enter 打开」会被后台刷新打断（PR③ 的硬要求）。
+  function currentHref(){
+    if(cur < 0 || !liNodes[cur]) return null;
+    const a = liNodes[cur].querySelector('a');
+    return a ? a.getAttribute('href') : null;
+  }
+  function restoreSelection(href){
+    if(!href) return;
+    const idx = liNodes.findIndex(li=>{
+      const a = li.querySelector('a');
+      return a && a.getAttribute('href') === href;
+    });
+    if(idx < 0) return;
+    cur = idx;
+    liNodes[idx].setAttribute('aria-selected','true');
+    liNodes[idx].classList.add('hl');
+    box.setAttribute('aria-activedescendant', liNodes[idx].id);
+  }
   function render(q){
+    const keep = currentHref();      // 先记下当前高亮，重算后恢复
     clear();
     lastQuery = q;
     const nq = norm(q).trim();
     if(!nq) return;
     const light = index().filter(it=> it.title.includes(nq) || it.path.includes(nq) || it.summary.includes(nq));
-    // 全文命中（分片已加载的部分）
     const deep = fullIndex().filter(it=> it.text.includes(nq));
     // 去重：同一页可能同时命中轻量与全文索引
     const seen = {};
@@ -134,32 +155,28 @@ document.addEventListener('DOMContentLoaded', ()=>{
       liNodes.push(li);
       res.appendChild(li);
     });
-    // 状态行：计数 + 分片进度（PR③）
+    if(liNodes.length) box.setAttribute('aria-expanded','true');
+    restoreSelection(keep);
+    // 状态行：计数 + 分片进度（PR③）。无结果时**始终**给出「没有匹配」，
+    // 再补一句正在补全全文索引，避免用户以为搜索坏了。
     const shardInfo = fullStarted
       ? ' · 全文分片 ' + fullLoaded + '/' + shards.length + (fullFailed ? '（' + fullFailed + ' 片加载失败）' : '')
       : '';
-    if(matched.length === 0 && !fullStarted){
-      // 空态：给出可操作提示，并说明正在补全全文索引
-      say('正在检索全文索引…（' + shards.length + ' 个类目分片）');
-      startFull();
+    if(matched.length === 0){
+      say('没有匹配「'+q+'」。试试：类别名（如 物品）、实体名（如 真珠）、或英文名（如 Pearl）。'
+          + (fullStarted ? shardInfo : ' · 正在补全全文索引…'));
+      if(!fullStarted) startFull();
       return;
     }
-    if(matched.length === 0){
-      say('没有匹配「'+q+'」。试试：类别名（如 物品）、实体名（如 真珠）、或英文名（如 Pearl）。' + shardInfo);
-    } else if(matched.length > 50){
+    if(matched.length > 50){
       say('共 ' + matched.length + ' 条，显示前 50 条 · 还有 '+(matched.length-50)+' 条，请缩小关键词' + shardInfo);
     } else {
       say('找到 ' + matched.length + ' 条结果' + shardInfo);
     }
     // 命中不足 → 后台补全全文索引（PR③）
     if(matched.length < FULL_MIN && !fullStarted){
-      say(sayText(matched.length) + ' · 正在补全全文索引…');
       startFull();
     }
-    if(liNodes.length) box.setAttribute('aria-expanded','true');
-  }
-  function sayText(n){
-    return '找到 ' + n + ' 条结果';
   }
   // 键盘移动高亮：同步 aria-selected / aria-activedescendant，并保证可见
   function move(d){
