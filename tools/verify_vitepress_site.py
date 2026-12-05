@@ -52,8 +52,24 @@ def lang_base(lang, base):
     return base if lang == "zh_cn" else base + lang + "/"
 
 
-def collect_html(root):
-    return sorted(p for p in root.rglob("*.html") if p.is_file())
+def collect_html(root, lang):
+    """收集该语言的产物 HTML。
+
+    zh_cn 的产物在站点根，其他语言在同名子目录下；扫描 zh_cn 时必须排除这些
+    子目录，否则会把它们的页面算进 zh_cn 的数量。
+    """
+    if lang != "zh_cn":
+        return sorted(p for p in root.rglob("*.html") if p.is_file())
+    subs = {"zh_tw", "en_us", "ja_jp", "ko_kr"}
+    out = []
+    for p in root.rglob("*.html"):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root)
+        if rel.parts and rel.parts[0] in subs:
+            continue
+        out.append(p)
+    return sorted(out)
 
 
 def site_rel(path, root):
@@ -61,7 +77,7 @@ def site_rel(path, root):
 
 
 def check_pages(root, lang, items):
-    htmls = collect_html(root)
+    htmls = collect_html(root, lang)
     if not htmls:
         fail(items, "[1] %s 产物目录没有 HTML：%s" % (lang, root))
         return []

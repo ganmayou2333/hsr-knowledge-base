@@ -32,6 +32,9 @@ jobs:
       - name: Install build dependencies
         run: npm ci
       - name: Build site (five languages)
+        env:
+          # Worker 挂在域名根，没有仓库路径段
+          SITE_BASE: /
         run: node scripts/build_all_langs.mjs
       - uses: cloudflare/wrangler-action@v3
         with:
