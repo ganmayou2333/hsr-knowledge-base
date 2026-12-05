@@ -290,11 +290,11 @@ def write_home(lang, pages, mapping, stats):
         if cat in index_of:
             entry = "/pages/%s.html" % mapping[index_of[cat]]
             break
+    # hero 与 features 必须写在同一个 frontmatter 块里：VitePress 只解析首个
+    # --- ... --- 之间的 YAML，闭合之后再写 hero 会被当成正文渲染。
     lines = [
         "---",
         "layout: home",
-        "---",
-        "",
         "hero:",
         "  name: %s 知识库" % LANG_NAMES.get(lang, lang),
         "  text: 《崩坏：星穹铁道》非官方资料档案",
@@ -303,7 +303,6 @@ def write_home(lang, pages, mapping, stats):
         "    - theme: brand",
         "      text: 开始浏览",
         "      link: %s" % (entry or "/"),
-        "",
         "features:",
     ]
     for cat, label in HOME_CATEGORIES:
@@ -316,6 +315,7 @@ def write_home(lang, pages, mapping, stats):
             "      details: %d 页" % n,
         ]
     lines += [
+        "---",
         "",
         "## 全部分类",
         "",

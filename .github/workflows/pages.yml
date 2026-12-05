@@ -41,6 +41,8 @@ jobs:
             if [ "$lang" != "zh_cn" ]; then base="/hsr-knowledge-base/$lang/"; fi
             python wiki/build_site.py --lang "$lang" --build --base "$base" --out-root wiki/_site
           done
+      - name: Verify built site
+        run: python tools/verify_vitepress_site.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: wiki/_site
