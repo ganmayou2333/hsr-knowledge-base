@@ -42,9 +42,10 @@ def read(f):
     return f.read_text(encoding="utf-8", errors="ignore")
 
 
-def lang_dir(lang):
+def lang_dir(lang, site=None):
     """语言对应的产物目录：zh_cn 在根，其他语言在同名子目录。"""
-    return SITE if lang == "zh_cn" else SITE / lang
+    root = pathlib.Path(site) if site else SITE
+    return root if lang == "zh_cn" else root / lang
 
 
 def lang_base(lang, base):
@@ -136,7 +137,7 @@ def check_banned(root, htmls, lang, items):
             fail(items, "[4] %s 存在 %s %d 处（ADR-0015 六禁）" % (lang, name, val))
 
 
-def check_legacy(root, htmls, lang, items):
+def check_legacy(root, htmls, base, lang, items):
     """旧 URL 里带 "#" 的路径必须有重定向桩，且指向存在的产物。"""
     stubs = [f for f in htmls if "#" in f.name]
     bad = []
@@ -147,8 +148,10 @@ def check_legacy(root, htmls, lang, items):
             continue
         target = unquote(m.group(1))
         rel = target.split("#", 1)[0].split("?", 1)[0]
-        if rel.startswith("/"):
-            rel = rel.lstrip("/")
+        # 桩里的目标是带 base 的绝对地址，比较前先剥掉 base
+        if rel.startswith(base):
+            rel = rel[len(base):]
+        rel = rel.lstrip("/")
         cand = root / rel
         if not cand.exists() and not (root / rel).with_suffix(".html").exists():
             bad.append((f.name, target))
@@ -177,20 +180,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", default=None, help="只校验指定语言")
     ap.add_argument("--base", default=DEFAULT_BASE, help="站点 base 前缀")
+    ap.add_argument("--site", default=None, help="产物根目录，默认 wiki/_site")
     args = ap.parse_args()
     langs = [args.lang] if args.lang else LANGS
 
+    site_root = pathlib.Path(args.site) if args.site else SITE
     print("=== VitePress 新站回归自检 ===")
     print("root: %s" % ROOT)
-    print("site: %s" % SITE)
-    if not SITE.exists():
-        print("产物目录不存在：%s" % SITE)
+    print("site: %s" % site_root)
+    if not site_root.exists():
+        print("产物目录不存在：%s" % site_root)
         print("请先运行：npm run site:build:all")
         print("RESULT: FAIL")
         return 1
 
     for lang in langs:
-        root = lang_dir(lang)
+        root = lang_dir(lang, site_root)
         if not root.exists():
             fail("(目录)", "[0] %s 缺少产物目录：%s" % (lang, root))
             continue
@@ -201,7 +206,7 @@ def main():
         check_dead_links(root, htmls, base, lang, lang)
         check_base(root, htmls, base, lang, lang)
         check_banned(root, htmls, lang, lang)
-        check_legacy(root, htmls, lang, lang)
+        check_legacy(root, htmls, base, lang, lang)
         check_home(root, lang, lang)
 
     if fails:
