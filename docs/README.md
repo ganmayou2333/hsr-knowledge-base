@@ -155,11 +155,11 @@
 
 ### 设计（1）
 
+- [设计文档 · 站点视觉重构（R1）+ 角色 hero 动画（R2）](designs/site-hero.md)
+
 ### 设计系统（1）
 
 - [设计系统 · 站点实例（hsr-knowledge-base · Wikiforge 基线 0.1.0）](design-system/MASTER.md)
-
-- [设计文档 · 站点视觉重构（R1）+ 角色 hero 动画（R2）](designs/site-hero.md)
 
 ### 评审（1）
 
