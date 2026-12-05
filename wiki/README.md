@@ -1,28 +1,29 @@
 # HSR 静态 Wiki
 
-零依赖静态站，`file://` 可直接打开 `index.html`。
+VitePress 站点。构建产物在 `wiki/_site/`，`zh_cn` 在产物根，其余语言在同名子目录。
 
 ## 本地预览
 
-直接双击 `wiki/index.html`，或：
-
 ```powershell
-# 重新生成
-python wiki/build_wiki.py
+# 单语言（简体中文）
+python wiki/build_site.py --lang zh_cn --build
+
+# 五语言
+npm run site:build:all
 ```
 
 ## 目录
 
-- `index.html` 首页（搜索 + 导航）
-- `assets/` 样式与脚本
-- `build_wiki.py` 生成器（扫描 `data/zh_cn/` 全量 md）
-- `pages/`（生成物，已 gitignore）
-- `data/titles.js`、`data/link_report.js`（生成物，已 gitignore）
+- `build_site.py` 生成器（扫描 `data/<lang>/` 全量 md，产出 VitePress 内容树）
+- `build_wiki.py` 旧生成器（扫描 `data/zh_cn/` 全量 md，产出旧版静态页）
+- `vitepress-theme/` 站点主题（六禁风格）
+- `_content/` 内容树（生成物，已 gitignore）
+- `_site/` 构建产物（生成物，已 gitignore）
 
 ## GitHub Pages
 
 - 站点：https://ganmayou2333.github.io/hsr-knowledge-base/
-- `.github/workflows/pages.yml` 在 push 到 `main` 时先运行质量检查，通过后浅克隆 SRR → copy_icons.py → build_wiki.py 并发布。PR 也运行相同的质量检查；是否阻止合并取决于仓库的保护规则。
+- `.github/workflows/pages.yml` 在 push 到 `main` 时先运行质量检查，通过后浅克隆 SRR → copy_icons.py → npm ci → 构建五语言 → `verify_vitepress_site.py` 自检 → 发布 `wiki/_site`。PR 也运行相同的质量检查；是否阻止合并取决于仓库的保护规则。
 - 首次需在仓库 Settings → Pages 选 GitHub Actions 来源。
 - 图标当前在构建时从 StarRailRes 拉取，**不随仓库分发**。StarRailRes 的目标用途为**核验**图标引用；该变更尚未落到 `copy_icons.py` 与 `pages.yml`。
 
@@ -33,9 +34,10 @@ python wiki/build_wiki.py
 - 以下命令在仓库根目录执行；`check_quality.py` 对已记录的数据区失效链接使用精确基线，新增失效链接或字段异常会失败。修复基线中的链接后，应同时更新基线。
 
 ```powershell
-python wiki/build_wiki.py
+python wiki/build_site.py --lang zh_cn --build
 python tools/check_quality.py
 python tools/verify_site.py
+python tools/verify_vitepress_site.py
 python tools/verify_docs.py
 python -m unittest tools.test_wiki_search tools.test_quality_gate tools.test_preview_review tools.test_preview_review_server tools.test_preview_artifact tools.test_package_preview tools.test_preview_bundle tools.test_stage_preview tools.test_trusted_quality tools.test_preview_catalog tools.test_reconcile_previews tools.test_preview_release tools.test_verify_preview_publication -v
 node --check wiki/assets/app.js
