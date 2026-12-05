@@ -469,8 +469,6 @@ body,.sidenav,.meta,blockquote,table th,.missing-note{
   /* L 形角标（提示块左上） */
   --cut-bracket-tl:polygon(0 0,100% 0,100% var(--ui-hair-2),
     var(--ui-hair-2) var(--ui-hair-2),var(--ui-hair-2) 100%,0 100%);
-  /* 24px 网格纹理：中性灰，亮/暗两套主题共用一张（唯一写法：SVG data URI） */
-  --ui-grid:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M24 0H0V24' fill='none' stroke='%237C8798' stroke-opacity='0.18' stroke-width='1'/%3E%3C/svg%3E");
   /* 无立绘角色的剪影降级图形（纯 data URI，零请求、零坏图） */
   --ui-sil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='21' r='12' fill='%237C8798' fill-opacity='0.5'/%3E%3Cpath d='M10 60v-6c0-9 10-16 22-16s22 7 22 16v6z' fill='%237C8798' fill-opacity='0.5'/%3E%3C/svg%3E");
 }
@@ -623,8 +621,10 @@ hr{border:0;border-top:var(--ui-hair) solid var(--ui-line);margin:var(--sp-6) 0}
    总时长由 --hero-total 定义；脚本读 getComputedStyle 的该值作为跳转时点
    （CSS 是时长的唯一真相源，避免两处硬编码）。
    =================================================================== */
+/* D-8（2026-12-04 设计共识）：去掉网格纹理底，改为纯底 + 细线生长。
+   原来的 24px 网格纹理与「冷光扫过」属于上一版视觉语言，重开视觉时一并撤掉。 */
 .hero-overlay{position:fixed;inset:0;z-index:90;display:grid;place-items:center;
-  background:var(--ui-bg);background-image:var(--ui-grid);background-repeat:repeat;
+  background:var(--ui-bg);
   contain:layout paint;overflow:hidden;cursor:pointer}
 .hero-overlay[hidden]{display:none}
 .hero-stage{position:relative;isolation:isolate;display:grid;place-items:center;
@@ -666,8 +666,9 @@ hr{border:0;border-top:var(--ui-hair) solid var(--ui-line);margin:var(--sp-6) 0}
   background:var(--ui-panel-2);clip-path:var(--cut-hex-sm)}
 .hero-k{color:var(--ui-mute);margin-right:6px;font-size:var(--fs-micro);
   letter-spacing:var(--ui-track)}
-.hero-sweep{position:absolute;top:0;bottom:0;left:0;width:38%;background:var(--ui-hi);
-  opacity:0;pointer-events:none}
+/* D-8：整块扫光 → **细线生长**：2px 高光横线沿顶边展开（只动 transform/opacity） */
+.hero-line{position:absolute;left:0;right:0;top:0;height:var(--ui-hair-2);background:var(--ui-hi);
+  opacity:0;transform:scaleX(0);transform-origin:left;pointer-events:none}
 .hero-hint{margin:0;font-size:var(--fs-micro);color:var(--ui-mute);
   letter-spacing:var(--ui-track)}
 
@@ -686,8 +687,8 @@ hr{border:0;border-top:var(--ui-hair) solid var(--ui-line);margin:var(--sp-6) 0}
   @keyframes heroNameIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
   @keyframes heroStatIn{from{opacity:0;transform:translateX(-10px)}
     to{opacity:1;transform:translateX(0)}}
-  @keyframes heroSweepIn{0%{opacity:0;transform:translateX(-110%)}
-    45%{opacity:.5}100%{opacity:0;transform:translateX(310%)}}
+  @keyframes heroLineGrow{from{opacity:0;transform:scaleX(0)}
+    to{opacity:.85;transform:scaleX(1)}}
   @keyframes heroSettleIn{from{transform:scale(1)}to{transform:scale(1.02)}}
 
   .hero-overlay{animation:heroBackIn calc(var(--hero-stagger)*3) var(--ease) 0ms both,
@@ -705,7 +706,7 @@ hr{border:0;border-top:var(--ui-hair) solid var(--ui-line);margin:var(--sp-6) 0}
   .hero-stat:nth-child(1){animation:heroStatIn calc(var(--hero-stagger)*6) var(--ease-out) calc(var(--hero-stagger)*8) both}
   .hero-stat:nth-child(2){animation:heroStatIn calc(var(--hero-stagger)*6) var(--ease-out) calc(var(--hero-stagger)*9) both}
   .hero-stat:nth-child(3){animation:heroStatIn calc(var(--hero-stagger)*6) var(--ease-out) calc(var(--hero-stagger)*10) both}
-  .hero-sweep{animation:heroSweepIn calc(var(--hero-stagger)*4) var(--ease-in) calc(var(--hero-stagger)*14) both}
+  .hero-line{animation:heroLineGrow calc(var(--hero-stagger)*5) var(--ease) calc(var(--hero-stagger)*12) both}
   /* #14-4：提示原本排在 17.5 步（≈700ms）且用 both → 前 700ms 不可见，
      与「点击跳过」的可用性冲突。改为与四角同段（3 步 ≈120ms）入场。 */
   .hero-hint{animation:heroBackIn calc(var(--hero-stagger)*3) var(--ease) calc(var(--hero-stagger)*3) both}
@@ -738,7 +739,7 @@ hr{border:0;border-top:var(--ui-hair) solid var(--ui-line);margin:var(--sp-6) 0}
    后者位置更靠后会把 display 抢回 flex（暗色下纸面带出 17px 深色条），
    故在**更靠后的本段**再声明一次 display:none（顺序解决，不用 !important）。 */
 @media print{
-  .topbar,.hero-overlay,.hero-sweep,.hero-spine,.hero-br,.hero-frame{display:none}
+  .topbar,.hero-overlay,.hero-line,.hero-spine,.hero-br,.hero-frame{display:none}
   .topbar::before{display:none}
   body{background:#FFFFFF;color:#000000}
   .ccard,.chip,.cat,.quick-a,.dash-cell{background:transparent}
