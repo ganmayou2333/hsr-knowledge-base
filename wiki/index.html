@@ -9,8 +9,8 @@
 <p class="hero-sub rise">《崩坏：星穹铁道》非官方知识库 · 简体中文 Wiki · <span id="pagecount"></span> 页</p>
 <section class="search-section" aria-label="搜索档案">
 <label class="search-label" for="search">从这里开始查找</label>
-<p class="search-hint">搜索标题、路径或正文开头的摘要</p>
-<input id="search" class="searchbox" role="combobox" aria-label="搜索页面标题和正文摘要" aria-expanded="false" aria-controls="results" aria-autocomplete="list" placeholder="搜索角色、物品、剧情……">
+<p class="search-hint">搜索标题、路径或正文；命中不足时会自动补全全文索引（按类目分片懒加载）</p>
+<input id="search" class="searchbox" role="combobox" aria-label="搜索页面标题和正文" aria-expanded="false" aria-controls="results" aria-autocomplete="list" placeholder="搜索角色、物品、剧情……">
 <div id="resultmeta" class="result-meta" aria-live="polite"></div>
 <ul id="results" class="results" role="listbox"></ul>
 <noscript><p>搜索需要 JavaScript；下方分类仍可直接浏览。</p></noscript>
@@ -55,6 +55,7 @@
 </section>
 <footer class="site-footer">© 米哈游版权所有 · 本站为非官方、非商业同人整理，与 HoYoverse 无关联 · 由 AGPL-3.0 项目（许可仅覆盖代码与编排）hsr-knowledge-base 生成 · 图标数据来自 StarRailRes（AGPL-3.0） · <a class="fb-link" href="https://github.com/ganmayou2333/hsr-knowledge-base/issues/new?title=%5B%E9%94%99%E8%AF%AF%E5%8F%8D%E9%A6%88%5D%20%E9%A6%96%E9%A1%B5%2F%E6%90%9C%E7%B4%A2&body=%E9%A1%B5%E9%9D%A2%EF%BC%9Awiki%2Findex.html">报告本页错误</a></footer>
 <script src="data/titles.js" defer></script>
+<script src="data/shards/manifest.js" defer></script>
 <script src="data/stats.js" defer></script>
 <script src="data/link_report.js"></script>
 <script src="assets/app.js" defer></script>

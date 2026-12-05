@@ -17,6 +17,13 @@ SRC = ROOT / "data" / "zh_cn"
 TIMELINE_DATA = DATA / "timeline.js"
 TIMELINE_SRC = "quest/主线任务"          # 时间线唯一数据源（已入库，CI 安全）
 STATS_DATA = DATA / "stats.js"           # 首页仪表盘数据（W-4.6-87）
+SHARD_DIR = DATA / "shards"              # 全文检索分片（PR③）
+# 体积预算（2026-12-04 设计共识 D-5）：首屏索引 ≤2.5MB、单片 ≤1MB、全文总量 ≤40MB。
+# 超限即构建失败——数字必须由生成器实测，不允许手写绕过。
+BUDGET_FIRST_SCREEN = 2_500_000
+BUDGET_SHARD_MAX = 1_000_000
+BUDGET_TOTAL = 40_000_000
+SHARD_TARGET = 900_000                   # 分片实际切分目标（留出 JSON/头部余量）
 CHARACTERS_DATA = DATA / "characters.js" # 角色直达面板数据（W-4.6-94）
 CHAR_PANEL_PAGE = "character/角色"       # 面板注入目标页（rel，去 .md；depth=2 → up="../../"）
 RECENT_N = 30                            # 「最新收录」保留条数
@@ -276,6 +283,98 @@ def search_summary(body, limit=240):
         if sum(map(len, pieces)) >= limit:
             break
     return " ".join(pieces)[:limit]
+
+
+def search_text(body):
+    """正文 → 可检索纯文本：保留全部正文内容，去掉 Markdown 标记。
+
+    与 search_summary 的区别：summary 只取开头 240 字（进 titles.js 首屏索引），
+    这里给全文（进分片索引），因此代码块内容被剔除（噪声大且无检索价值）。
+    """
+    pieces = []
+    in_code = False
+    meta_re = re.compile(r"^>\s*(%s)[:：]" % "|".join(META_KEYS)) if META_KEYS else None
+    for line in body.splitlines():
+        s = line.strip()
+        if s.startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code or not s:
+            continue
+        # 元信息行不是正文（真实流水线里 parse_meta 已先剥离，这里再挡一层，
+        # 避免函数依赖调用顺序）。其余引用块仍是正文，保留。
+        if meta_re and meta_re.match(s):
+            continue
+        s = re.sub(r"^#{1,6}\s*", "", s)
+        s = re.sub(r"^>\s?", "", s)
+        s = re.sub(r"^\s*[-*]\s+", "", s)
+        s = re.sub(r"^\s*\d+\.\s+", "", s)
+        s = re.sub(r"!?\[\[([^\]]+)\]\]", lambda m: m.group(1).split("|")[-1], s)
+        s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+        s = re.sub(r"</?unbreak\s*>", "", s, flags=re.I)
+        s = s.replace("|", " ")
+        s = re.sub(r"[*_`]", "", s)
+        s = html.unescape(s)
+        s = re.sub(r"\s+", " ", s).strip()
+        if s:
+            pieces.append(s)
+    return " ".join(pieces)
+
+
+def write_shards(full_records):
+    """按类目切分全文检索分片，并写 manifest + 体积报告。
+
+    · 每个分片是一个独立的 .js：window.SHARDS["<id>"] = [{path,title,text}]
+    · 前端用 <script> 注入按需加载（file:// 下也能用，不依赖 fetch）
+    · 切分单位是**类目**：先按顶层目录分，再在类目内按体积切多片
+    """
+    if SHARD_DIR.exists():
+        shutil.rmtree(SHARD_DIR)
+    SHARD_DIR.mkdir(parents=True, exist_ok=True)
+    shards = []
+    total_bytes = 0
+    page_total = 0
+    for cat in sorted(full_records):
+        entries = full_records[cat]
+        if not entries:
+            continue
+        buf = []
+        buf_bytes = 0
+        part = 0
+        def flush(buf, part):
+            if not buf:
+                return None
+            sid = "%s-%d" % (cat, part)
+            payload = "window.SHARDS=window.SHARDS||{};window.SHARDS[" + json.dumps(sid, ensure_ascii=False) + "]=" + json.dumps(buf, ensure_ascii=False) + ";"
+            data = payload.encode("utf-8")
+            (SHARD_DIR / (sid + ".js")).write_bytes(data)
+            return {"id": sid, "category": cat, "file": "data/shards/" + sid + ".js",
+                    "pages": len(buf), "bytes": len(data)}
+        for rec in entries:
+            rec_bytes = len(json.dumps(rec, ensure_ascii=False).encode("utf-8")) + 8
+            if buf and buf_bytes + rec_bytes > SHARD_TARGET:
+                sh = flush(buf, part)
+                if sh:
+                    shards.append(sh)
+                    total_bytes += sh["bytes"]
+                    page_total += sh["pages"]
+                part += 1
+                buf = []
+                buf_bytes = 0
+            buf.append(rec)
+            buf_bytes += rec_bytes
+        sh = flush(buf, part)
+        if sh:
+            shards.append(sh)
+            total_bytes += sh["bytes"]
+            page_total += sh["pages"]
+    manifest = {"shards": shards, "totalBytes": total_bytes, "pages": page_total,
+               "budget": {"firstScreen": BUDGET_FIRST_SCREEN, "shardMax": BUDGET_SHARD_MAX,
+                          "total": BUDGET_TOTAL}}
+    (SHARD_DIR / "manifest.js").write_text(
+        "window.SHARD_MANIFEST=" + json.dumps(manifest, ensure_ascii=False) + ";",
+        encoding="utf-8")
+    return manifest
 
 
 def page_toc(rendered):
@@ -604,6 +703,7 @@ def main():
         print("WARN 角色面板: 未从 zh_cn/character/** 解析到任何角色 → 不注入面板")
 
     titles = []
+    full_records = {}          # 类目 → 全文条目（PR③ 分片索引的来源）
     stat_versions = {}
     stat_recent = []
     for idx, (p, rel) in enumerate(rel_paths):
@@ -675,6 +775,9 @@ def main():
         outp.parent.mkdir(parents=True, exist_ok=True)
         outp.write_text(doc, encoding="utf-8")
         titles.append({"path": key+".html", "title": title, "category": parts[0] if len(parts)>1 else "", "lang":"zh_cn", "summary": search_summary(body)})
+        # 全文检索分片（PR③）：按顶层类目收集可检索正文
+        full_records.setdefault(parts[0] if len(parts)>1 else "", []).append(
+            {"path": key+".html", "title": title, "text": search_text(body)})
         # ---- 首页仪表盘统计（W-4.6-87）：数据版本分布 + 最新收录 ----
         m_c = re.search(r"^>\s*创建时间[：:]\s*(.+?)\s*$", md, re.M)
         m_u = re.search(r"^>\s*更新时间[：:]\s*(.+?)\s*$", md, re.M)
@@ -711,6 +814,30 @@ def main():
                 link_report["missing_list"].append({"source": rel, "text": m.group(1)})
 
     (DATA/"titles.js").write_text("window.TITLES = "+json.dumps(titles,ensure_ascii=False)+";", encoding="utf-8")
+
+    # ---- 全文检索分片（PR③）----
+    manifest = write_shards(full_records)
+    first_screen = (DATA/"titles.js").stat().st_size
+    max_shard = max([s["bytes"] for s in manifest["shards"]] or [0])
+    total_bytes = manifest["totalBytes"]
+    report = {"pages": manifest["pages"], "shards": len(manifest["shards"]),
+              "firstScreenBytes": first_screen, "maxShardBytes": max_shard,
+              "totalBytes": total_bytes,
+              "budget": {"firstScreen": BUDGET_FIRST_SCREEN, "shardMax": BUDGET_SHARD_MAX,
+                         "total": BUDGET_TOTAL},
+              "perShard": [{k: s[k] for k in ("id", "category", "pages", "bytes")} for s in manifest["shards"]]}
+    (SHARD_DIR / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("全文分片: %d 片 / %d 页 | 首屏索引 %d B | 单片最大 %d B | 全文合计 %d B"
+          % (len(manifest["shards"]), manifest["pages"], first_screen, max_shard, total_bytes))
+    over = []
+    if first_screen > BUDGET_FIRST_SCREEN:
+        over.append("首屏索引 %d B > %d B" % (first_screen, BUDGET_FIRST_SCREEN))
+    if max_shard > BUDGET_SHARD_MAX:
+        over.append("单片最大 %d B > %d B" % (max_shard, BUDGET_SHARD_MAX))
+    if total_bytes > BUDGET_TOTAL:
+        over.append("全文合计 %d B > %d B" % (total_bytes, BUDGET_TOTAL))
+    if over:
+        raise SystemExit("索引体积超预算：" + "；".join(over))
 
     # ---- 首页仪表盘数据（W-4.6-87）----
     # 「最新收录」按 `> 更新时间：` 倒序（字符串比较即等价于时间比较：YYYY-MM-DD HH:mm）
