@@ -24,7 +24,9 @@ try {
   for (let i = 0; i < 300; i++) {
     try { port = Number((await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]); break; }
     catch {
-      if (spawnError || browser.exitCode !== null) throw new Error(`Browser exited before starting: ${spawnError || browserErrors}`);
+      // 只把 spawnError 当真失败：Windows 上 Edge 会先让父进程退出、再由子进程接管
+      // （父进程退出码非 0 但浏览器其实起来了），Linux 上父进程不退出，行为不变。
+      if (spawnError) throw new Error(`Browser exited before starting: ${spawnError || browserErrors}`);
       await wait(100);
     }
   }
@@ -231,5 +233,10 @@ try {
   if (socket) socket.close();
   browser.kill();
   await wait(250);
-  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  // 清理失败（Windows 上 Edge 仍占用 profile 时会 EBUSY）不得盖掉 try 块里的真实结果
+  try {
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    console.warn(`WARN: temporary profile cleanup failed (${error.code || error.message}); continuing`);
+  }
 }
