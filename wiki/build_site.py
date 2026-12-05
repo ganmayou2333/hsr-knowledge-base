@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""
+r"""
 build_site.py — 用新生成系统产出站点内容树（VitePress）。
 
 职责：把 data/<lang>/**/*.md 变成新站的 content 树，并保住既有 URL 空间：
-  - 有实体ID 的详情页 → pages/<实体ID>.md（对应 /pages/<id>.html，8,486 条入链依赖它）
+  - 有实体ID 的详情页 → pages/<所在目录>/<实体ID>.md
+    （与旧站 /pages/items/Mission/Mission/140488.html 同构，8,486 条入链依赖它）
   - 无实体ID 的页面   → pages/<原相对路径>.md
 Obsidian 双链 [[data/<lang>/<路径>\|显示名]] 解析为标准链接，指向解析后的目标地址。
 规模数字按实测生成，不手写（ADR-0011）。零外部依赖。
@@ -77,14 +78,20 @@ def collect(lang):
 
 
 def build_map(pages):
-    """源相对路径 → 页面键。有实体ID的用 <分类>/<ID>，与现有生成器一致；
-    键冲突时回退到原相对路径（现有生成器同一口径），避免丢页。"""
+    """源相对路径 → 页面键。有实体ID的用 <所在目录>/<ID>，与现有生成器同一口径。
+
+    目录层级必须保留：线上旧站实体页在 /pages/items/Mission/Mission/140488.html，
+    若按顶层分类扁平化成 /pages/items/140488.html，全部实体页的旧 URL 都会 404，
+    且不同子目录的同名 ID 会撞成同一个输出路径。实测旧口径下键冲突为 0。
+    键冲突时回退到原相对路径（现有生成器同一口径），避免丢页。
+    """
     mapping = {}
     used = {}
     dup = []
     legacy = {}
     for _, rel, eid in pages:
-        key = "%s/%s" % (rel.split("/")[0], eid) if eid else rel
+        d = rel.rsplit("/", 1)[0] if "/" in rel else ""
+        key = "%s/%s" % (d, eid) if eid else rel
         raw = key
         key = safe_slug(key)
         if key in used:
@@ -180,11 +187,12 @@ def write_legacy_redirects(lang, legacy):
     磁盘上的 "#" 命中的。这里沿用同一口径：public/ 里放同名 .html，
     请求 /pages/.../%7B...%2361%7D.html 会被还原成 pages/.../{TEXTJOIN#61}.html。
     """
-    out_root = BUILD / lang / "public"
+    out_root = BUILD / lang / "public" / "pages"
+    base = "/" if lang == "zh_cn" else "/%s/" % lang
     for raw, new in sorted(legacy.items()):
         dst = out_root / (raw + ".html")
         dst.parent.mkdir(parents=True, exist_ok=True)
-        target = "/pages/%s.html" % urlq(new)
+        target = "%spages/%s.html" % (base, urlq(new))
         dst.write_text(REDIRECT_HTML % {"target": target}, encoding="utf-8", newline="")
 
 
@@ -231,11 +239,11 @@ def write_config(lang, pages, mapping):
         "cleanUrls": False,
         "ignoreDeadLinks": False,
         "vite": {
-            # Vite 的 esbuild 转译会把 >1 MiB 的 chunk 落到临时文件，处理完再删；
-            # 在部分 Windows 环境下这个删除会失败（Access is denied），整站构建中断。
-            # 本站 JS 体积主要来自本地搜索索引，压缩收益有限，故 esnext + 不压缩
-            # （CSS 仍压缩），让超长 chunk 不走 esbuild 转译。
-            "build": {"target": "esnext", "minify": False, "cssMinify": "esbuild"},
+            # Vite 默认用 esbuild 做 JS 压缩与转译，它会把 >1 MiB 的 chunk 落到临时
+            # 文件再删除；实测在部分 Windows 环境下该删除失败（Access is denied），
+            # 整站构建中断。改用 terser 做 JS 压缩（纯 JS 实现，不产生临时文件），
+            # 转译目标设为 esnext 不再向下编译。搜索索引体积因此保持在可接受范围。
+            "build": {"target": "esnext", "minify": "terser", "cssMinify": "esbuild"},
         },
         "themeConfig": {
             "sidebar": groups,
