@@ -24,6 +24,7 @@ ICONS = ROOT / "wiki" / "assets" / "icons"
 
 ID_RE = re.compile(r"^>\s*实体ID[:：]\s*(\d+)\s*$", re.M)
 WIKILINK_RE = re.compile(r"\[\[([^\[\]]+?)\]\]")
+MD_LINK_RE = re.compile(r"(?<!!)\[([^\]\n]+?)\]\(([^)\s]+)(?:\s+&quot;[^&quot;]*&quot;)?\)")
 SPLIT_RE = re.compile(r"\\?\|")
 
 
@@ -47,7 +48,7 @@ def build_map(pages):
     used = {}
     dup = []
     for _, rel, eid in pages:
-        key = "pages/%s/%s" % (rel.split("/")[0], eid) if eid else "pages/%s" % rel
+        key = "%s/%s" % (rel.split("/")[0], eid) if eid else rel
         if key in used:
             dup.append((rel, key))
             key = rel
@@ -56,52 +57,69 @@ def build_map(pages):
     return mapping, dup
 
 
-def rewrite(text, lang, mapping, stats, current_rel):
+def rewrite(text, lang, mapping, stats, current_rel, top_dirs, page_set):
+    """与现有生成器同一口径解析链接：
+    1) 剥 .md 与 data/<lang>/ 前缀；
+    2) 目标不以顶层分类开头时，按当前页所在目录拼接（相对路径）；
+    3) 映射到页面键（<分类>/<实体ID>）；
+    4) 目标不在本次构建范围内时降级为「本站未收录」文本，不产生死链（死链为 0 是硬红线）。"""
     prefix = "data/%s/" % lang
     base_dir = current_rel.rsplit("/", 1)[0] if "/" in current_rel else ""
 
-    def lookup(rel):
-        if rel in mapping:
-            return mapping[rel]
-        # 相对当前页目录解析（与现有生成器同一口径）
-        cand = "%s/%s" % (base_dir, rel) if base_dir else rel
-        cand = os.path.normpath(cand).replace("\\", "/")
-        return mapping.get(cand)
+    def resolve(target):
+        t = target
+        if t.endswith(".md"):
+            t = t[:-3]
+        if t.startswith(prefix):
+            t = t[len(prefix):]
+        elif t.startswith("zh_cn/"):
+            t = t[len("zh_cn/"):]
+        if not t.startswith(top_dirs):
+            t = (base_dir + "/" + t).replace("//", "/") if base_dir else t
+        return mapping.get(t, t)
+
+    def repl_md(m):
+        """标准 Markdown 内链 [文字](路径.md) → .html 内链；外链原样保留。"""
+        label = m.group(1)
+        target = m.group(2).strip()
+        if target.startswith("http") or target.startswith("#") or target.startswith("mailto:"):
+            return m.group(0)
+        key = resolve(target)
+        if key not in page_set:
+            stats["unresolved"] += 1
+            return ('<span class="missing" title="本站未收录该页面">%s<span class="missing-note">（本站未收录）</span></span>' % label)
+        stats["resolved"] += 1
+        return "[%s](/pages/%s.html)" % (label, key)
 
     def repl(m):
         parts = SPLIT_RE.split(m.group(1), maxsplit=1)
         target = parts[0].strip()
         label = parts[1].strip() if len(parts) > 1 else ""
-        if target.startswith(prefix):
-            rel = target[len(prefix):]
-        elif target.startswith("data/"):
-            rel = target[len("data/"):]
-            if "/" in rel:
-                rel = rel.split("/", 1)[1]
-        else:
-            rel = target
-        key = lookup(rel)
-        if not key:
+        if not target:
+            return "<span>%s</span>" % label
+        key = resolve(target)
+        if key not in page_set:
             stats["unresolved"] += 1
-            return m.group(0)
+            return ('<span class="missing" title="本站未收录该页面">%s<span class="missing-note">（本站未收录）</span></span>' % (label or target))
         stats["resolved"] += 1
-        text_label = label if label else rel.split("/")[-1]
-        return "[%s](/%s.html)" % (text_label, key)
+        text_label = label if label else key.split("/")[-1]
+        return "[%s](/pages/%s.html)" % (text_label, key)
 
+    text = MD_LINK_RE.sub(repl_md, text)
     text = WIKILINK_RE.sub(repl, text)
     # VitePress 会把 {{ }} 当作 Vue 插值求值；数据里的双花括号需转义为实体，否则构建报错。
     text = text.replace("{{", "&#123;&#123;").replace("}}", "&#125;&#125;")
     return text
 
 
-def write_site(lang, pages, mapping, stats):
+def write_site(lang, pages, mapping, stats, top_dirs, page_set):
     out_root = BUILD / lang
     for md, rel, eid in pages:
         key = mapping[rel]
-        dst = out_root / (key + ".md")
+        dst = out_root / ("pages/" + key + ".md")
         dst.parent.mkdir(parents=True, exist_ok=True)
         text = md.read_text(encoding="utf-8", errors="ignore")
-        dst.write_text(rewrite(text, lang, mapping, stats, rel), encoding="utf-8", newline="")
+        dst.write_text(rewrite(text, lang, mapping, stats, rel, top_dirs, page_set), encoding="utf-8", newline="")
         stats["pages"] += 1
         if eid:
             stats["id_pages"] += 1
@@ -125,7 +143,7 @@ def write_home(lang, pages, mapping, stats):
     lines = ["---", "layout: home", "---", "", "# %s 知识库" % lang, "", "| 分类 | 页面数 |", "|---|---|"]
     for name, n in cats:
         idx = mapping.get(name)
-        link = "[%s](/%s.html)" % (name, idx) if idx else name
+        link = "[%s](/pages/%s.html)" % (name, idx) if idx else name
         lines.append("| %s | %d |" % (link, n))
     lines += ["", "合计 %d 页，其中 %d 页带实体ID。" % (stats["pages"], stats["id_pages"]), ""]
     (BUILD / lang / "index.md").parent.mkdir(parents=True, exist_ok=True)
@@ -142,12 +160,12 @@ def write_config(lang, pages, mapping):
             items = []
             idx = mapping.get(d.name)
             if idx:
-                items.append({"text": d.name, "link": "/%s.html" % idx})
+                items.append({"text": d.name, "link": "/pages/%s.html" % idx})
             for sub in sorted(d.iterdir()):
                 if sub.is_dir():
                     k = mapping.get("%s/%s" % (d.name, sub.name))
                     if k:
-                        items.append({"text": sub.name, "link": "/%s.html" % k})
+                        items.append({"text": sub.name, "link": "/pages/%s.html" % k})
             if items:
                 groups.append({"text": d.name, "items": items})
     config = {
@@ -184,10 +202,12 @@ def main():
         print("[build_site] data/%s 下没有 .md" % lang)
         return 1
     mapping, dup = build_map(pages)
+    base = DATA / lang
+    top_dirs = tuple(sorted(d.name for d in base.iterdir() if d.is_dir())) if base.exists() else ()
     stats = {"pages": 0, "id_pages": 0, "resolved": 0, "unresolved": 0, "icons": 0}
     if BUILD.exists():
         shutil.rmtree(BUILD)
-    write_site(lang, pages, mapping, stats)
+    write_site(lang, pages, mapping, stats, top_dirs, set(mapping.values()))
     write_home(lang, pages, mapping, stats)
     write_config(lang, pages, mapping)
     print("[build_site] %s: 页面 %d（带实体ID %d）、双链解析 %d、未解析 %d、注入图标 %d" % (lang, stats["pages"], stats["id_pages"], stats["resolved"], stats["unresolved"], stats["icons"]))
