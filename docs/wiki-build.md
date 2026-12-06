@@ -19,6 +19,11 @@ python tools/verify_docs.py
 其余语言落在同名子目录（`wiki/_site/zh_tw/` 等），站内链接与资源引用都带 `base` 前缀。
 构建五种语言用 `npm run site:build:all`（需要 Node.js 22 或更新版本，与 CI 一致）。
 
+VitePress 默认把站点元数据（页面哈希表与站点数据）逐页内联进 HTML。站点有 6,878 页时，
+每页多带约 380 KB，全站合计约 2.5 GB，五语言产物因此达到 2.6 GB，超过 GitHub Pages 的 1 GB
+产物上限，部署直接失败。生成器已开启 `metaChunk`，把这段元数据抽成共享文件（每语言一份，
+约 408 KB），页面只引用它。开启后产物降到约 660 MB（五语言 98,558 个文件），仍在 Pages 上限内。
+
 `build_wiki.py` 是旧管线（纯静态页，产物在 `wiki/pages/`），只用于与 `tools/verify_site.py`
 配套的历史检查，已不再发布。
 
