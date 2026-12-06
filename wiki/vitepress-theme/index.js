@@ -34,9 +34,12 @@ export default {
         ]),
       ]),
       h('p', {class: 'site-footer-powered'}, [
-        '本站内容由 ',
-        h('a', {class: 'site-footer-link', href: 'https://github.com/ganmayou2333/wikiloom'}, '织识 Wikiloom'),
-        ' 驱动',
+        logo(),
+        h('span', null, [
+          '本站内容由 ',
+          h('a', {class: 'site-footer-link', href: 'https://github.com/ganmayou2333/wikiloom'}, '织识 Wikiloom'),
+          ' 驱动',
+        ]),
       ]),
     ]),
   }),
