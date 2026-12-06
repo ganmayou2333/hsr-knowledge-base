@@ -1,0 +1,4 @@
+# 工作流的 run: 块是内联 bash，必须以 LF 行尾运行：CRLF 会让命令带上回车，
+# 表现为「command not found」并让步骤失败。固定 yml/sh 为 LF，避免 Windows 检出时引入 CRLF。
+*.yml text eol=lf
+*.sh text eol=lf

@@ -1,4 +1,5 @@
 // 零依赖标题、路径与正文摘要搜索（惰性索引 · ?q= 深链/返回恢复 · listbox 语义）。
+// PR③：轻量索引（标题/路径/摘要）命中不足时，按类目懒加载全文分片并增量重算。
 document.addEventListener('DOMContentLoaded', ()=>{
   const box = document.getElementById('search');
   const res = document.getElementById('results');
@@ -23,7 +24,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 
   // 归一化：小写 + 全角空格(\u3000)当普通空格
   const norm = s => String(s).toLowerCase().replace(/\u3000/g,' ');
-  const esc = s => String(s).replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const esc = s => String(s).replace(/[&<>\"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[m]));
 
   // 惰性索引：载入只保留 titles.js 的原始数组引用，首次检索时才构建。
   let items = null;
@@ -32,6 +33,64 @@ document.addEventListener('DOMContentLoaded', ()=>{
       t, title: norm(t.title), path: norm(t.path), summary: norm(t.summary || '')
     }));
     return items;
+  }
+
+  // ---- 全文分片（PR③）：命中不足时才启动，按类目逐片加载 ----
+  const manifest = window.SHARD_MANIFEST || null;
+  const shards = (manifest && manifest.shards) || [];
+  const FULL_MIN = 5;              // 轻量索引命中少于这个数才启动全文加载
+  const FULL_MIN_LEN = 2;          // 关键词至少 2 个字符才启动全文加载：
+                                   // 单字符（多为错别字）不该拉起 6.3 MB 全文索引
+  let fullItems = null;
+  let fullStarted = false;
+  let fullDone = false;
+  let fullFailed = 0;
+  let fullLoaded = 0;
+  let lastQuery = '';
+
+  function fullIndex(){
+    if(!fullItems) fullItems = [];
+    return fullItems;
+  }
+
+  // 用 <script> 注入加载分片：file:// 下也能工作（不依赖 fetch）
+  function loadShard(shard){
+    return new Promise(resolve=>{
+      const s = document.createElement('script');
+      s.src = shard.file;
+      s.onload = ()=>resolve(true);
+      s.onerror = ()=>resolve(false);
+      document.head.appendChild(s);
+    });
+  }
+
+  async function loadAllShards(){
+    for(let i=0;i<shards.length;i++){
+      const ok = await loadShard(shards[i]);
+      if(ok){
+        const arr = (window.SHARDS||{})[shards[i].id] || [];
+        const list = fullIndex();
+        for(let j=0;j<arr.length;j++){
+          const it = arr[j];
+          list.push({
+            t: { path: it.path, title: it.title, category: shards[i].category, summary: '' },
+            title: norm(it.title), path: norm(it.path), summary: '', text: norm(it.text || '')
+          });
+        }
+      } else {
+        fullFailed++;
+      }
+      fullLoaded = i+1;
+      // 每片到达后增量重算；重算必须保留键盘高亮（见 restoreSelection）
+      if(lastQuery) render(lastQuery);
+    }
+    fullDone = true;
+  }
+
+  function startFull(){
+    if(fullStarted || fullDone || !shards.length) return;
+    fullStarted = true;
+    loadAllShards();
   }
 
   let liNodes = [];
@@ -47,17 +106,44 @@ document.addEventListener('DOMContentLoaded', ()=>{
     cur = -1;
     box.setAttribute('aria-expanded','false');
     box.removeAttribute('aria-activedescendant');
-    say('');
+  }
+
+  // 键盘焦点保护：后台分片到达会触发重算，重算后必须把高亮恢复到同一个结果上，
+  // 否则「↑↓ 选中 → Enter 打开」会被后台刷新打断（PR③ 的硬要求）。
+  function currentHref(){
+    if(cur < 0 || !liNodes[cur]) return null;
+    const a = liNodes[cur].querySelector('a');
+    return a ? a.getAttribute('href') : null;
+  }
+  function restoreSelection(href){
+    if(!href) return;
+    const idx = liNodes.findIndex(li=>{
+      const a = li.querySelector('a');
+      return a && a.getAttribute('href') === href;
+    });
+    if(idx < 0) return;
+    cur = idx;
+    liNodes[idx].setAttribute('aria-selected','true');
+    liNodes[idx].classList.add('hl');
+    box.setAttribute('aria-activedescendant', liNodes[idx].id);
   }
   function render(q){
+    const keep = currentHref();      // 先记下当前高亮，重算后恢复
     clear();
+    lastQuery = q;
     const nq = norm(q).trim();
     if(!nq) return;
-    const matched = index().filter(it=> it.title.includes(nq) || it.path.includes(nq) || it.summary.includes(nq))
-      .sort((a,b)=>{
-        const rank = it => it.title === nq ? 0 : it.title.includes(nq) ? 1 : it.path.includes(nq) ? 2 : 3;
-        return rank(a) - rank(b);
-      });
+    const light = index().filter(it=> it.title.includes(nq) || it.path.includes(nq) || it.summary.includes(nq));
+    const deep = fullIndex().filter(it=> it.text.includes(nq));
+    // 去重：同一页可能同时命中轻量与全文索引
+    const seen = {};
+    const matched = [];
+    light.forEach(it=>{ if(!seen[it.t.path]){ seen[it.t.path]=1; matched.push(it); } });
+    deep.forEach(it=>{ if(!seen[it.t.path]){ seen[it.t.path]=1; matched.push(it); } });
+    matched.sort((a,b)=>{
+      const rank = it => it.title === nq ? 0 : it.title.includes(nq) ? 1 : it.path.includes(nq) ? 2 : 3;
+      return rank(a) - rank(b);
+    });
     const hits = matched.slice(0,50);
     hits.forEach((h,i)=>{
       const li = document.createElement('li');
@@ -71,14 +157,29 @@ document.addEventListener('DOMContentLoaded', ()=>{
       liNodes.push(li);
       res.appendChild(li);
     });
-    if(matched.length === 0){
-      // 空态：给出可操作提示（不只是「无结果」）
-      say('没有匹配「'+q+'」。试试：类别名（如 物品）、实体名（如 真珠）、或英文名（如 Pearl）。');
-    } else if(matched.length > 50){
-      // 结果计数 + 截断提示（两者都在 #resultmeta，不进 listbox）
-      say('共 ' + matched.length + ' 条，显示前 50 条 · 还有 '+(matched.length-50)+' 条，请缩小关键词');
-    } else say('找到 ' + matched.length + ' 条结果');
     if(liNodes.length) box.setAttribute('aria-expanded','true');
+    restoreSelection(keep);
+    // 状态行：计数 + 分片进度（PR③）。无结果时**始终**给出「没有匹配」，
+    // 再补一句正在补全全文索引，避免用户以为搜索坏了。
+    const shardInfo = fullStarted
+      ? ' · 全文分片 ' + fullLoaded + '/' + shards.length + (fullFailed ? '（' + fullFailed + ' 片加载失败）' : '')
+      : '';
+    if(matched.length === 0){
+      const canDeep = nq.length >= FULL_MIN_LEN;
+      say('没有匹配「'+q+'」。试试：类别名（如 物品）、实体名（如 真珠）、或英文名（如 Pearl）。'
+          + (fullStarted ? shardInfo : (canDeep ? ' · 正在补全全文索引…' : '')));
+      if(!fullStarted && canDeep) startFull();
+      return;
+    }
+    if(matched.length > 50){
+      say('共 ' + matched.length + ' 条，显示前 50 条 · 还有 '+(matched.length-50)+' 条，请缩小关键词' + shardInfo);
+    } else {
+      say('找到 ' + matched.length + ' 条结果' + shardInfo);
+    }
+    // 命中不足 → 后台补全全文索引（PR③）。关键词过短时不启动，避免错别字拉起全量分片。
+    if(matched.length < FULL_MIN && !fullStarted && nq.length >= FULL_MIN_LEN){
+      startFull();
+    }
   }
   // 键盘移动高亮：同步 aria-selected / aria-activedescendant，并保证可见
   function move(d){

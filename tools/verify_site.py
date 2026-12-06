@@ -7,7 +7,7 @@ verify_site.py — 静态站回归自检（工单 W-4.6-67）
 零依赖：仅 Python 标准库。只读：不生成、不修改任何文件。
 退出码：0 = 全部通过；1 = 存在失败项（失败项逐条打印样例）。
 
-覆盖 16 项（对应工单 §3.A；[16] 为 issue #16 新增）：
+覆盖 18 项（对应工单 §3.A；[16] 为 issue #16 新增，[17] 内容页阅读层，[18] 全文检索分片）：
   [1] 每页恰好 1 个 <h1>，且其文本 == <title> 去掉尾部 " — HSR Wiki"
   [2] 面包屑形如 首页 / <a> / <b> / <名称>（</a> 之后紧跟 " / "）
   [3] data/titles.js：无 BOM、无 "# " / "> " 开头的标题、category 无空值
@@ -18,6 +18,10 @@ verify_site.py — 静态站回归自检（工单 W-4.6-67）
   [6] 搜索静态检查：esc(h.t.title) / #search[role=combobox] / #results[role=listbox]
   [16] 规模数字：README.md ×5 语言 + docs/仓库结构.md 中写死的规模数字
        必须等于 docs/metrics.md（scripts/gen_metrics.py 生成的唯一真值表）
+  [17] 内容页阅读层：toc.js 存在且零外链零禁用项、右侧粘性目录样式齐备、
+       打印段把目录展开为静态列表、带目录的页面引入 toc.js、含表格的页面被 .tscroll 包裹
+  [18] 全文检索分片：manifest 与真实文件一致、首屏索引 ≤2.5MB、单片 ≤1MB、
+       全文总量 ≤40MB、分片零外链
 
 说明（第 5 项 <img>）：生成页里的实体图标 <img class="entity-icon" src="…/assets/icons/…">
 由 wiki/copy_icons.py 在 CI 构建期产出，按工单 §1.2 不属本次范围；本项只统计**非图标** <img>
@@ -934,6 +938,167 @@ def check_metrics():
         fail(16, "%d 处规模数字与 docs/metrics.md 不一致" % len(bad))
 
 
+
+# ---------------- [17] 内容页阅读层（纸面长文 · PR②） ----------------
+TOCJS = WIKI / "assets" / "toc.js"
+
+
+def check_reading_layer(files):
+    """[17] 阅读层：目录脚本、右侧粘性目录样式、打印展开、表格滚动容器。
+
+    这一项锁的是**新能力的存在性**——样式或生成器被改回去时必须失败，
+    而不是悄悄退化成「没有目录栏的旧站」。
+    """
+    style = read(STYLE) if STYLE.exists() else ""
+    toc_js = read(TOCJS) if TOCJS.exists() else ""
+
+    # a. toc.js 存在、零外链、零禁用项字面量
+    toc_ext = bool(re.search(r'(?:src|href)\s*=\s*["\']https?://', toc_js))
+    toc_radius = [v.strip() for v in re.findall(r"border-radius\s*:\s*([^;}\"']*)", toc_js, re.I)
+                  if v.strip().lower() not in RADIUS_ZERO]
+    toc_shadow = len(re.findall(r"box-shadow", toc_js, re.I))
+    toc_gradient = len(re.findall(r"linear-gradient", toc_js, re.I))
+    toc_ok = TOCJS.exists() and not toc_ext and not toc_radius and not toc_shadow and not toc_gradient
+
+    # b. 样式侧：右侧栏（≥1200px 栅格 + grid-column:2 + sticky）与打印展开
+    rail_media = bool(re.search(r"@media\s*\(min-width:1200px\)", style))
+    rail_col = bool(re.search(r"main:has\(\.page-toc\)\s*>\s*\.page-toc\{[^}]*grid-column:2", style))
+    rail_sticky = bool(re.search(r"main:has\(\.page-toc\)\s*>\s*\.page-toc\{[^}]*position:sticky", style))
+    print_expand = bool(re.search(r"@media\s*print\s*\{[^@]*?\.page-toc\s*>\s*details\s*>\s*summary\s*\{\s*display:none",
+                                  style, re.S))
+    print_static = bool(re.search(r"@media\s*print\s*\{[^@]*?\.page-toc\s*>\s*details::details-content\s*\{\s*content-visibility:visible",
+                                  style, re.S))
+    style_ok = rail_media and rail_col and rail_sticky and print_expand and print_static
+
+    # c. 页面侧：带目录的页必须引入 toc.js；表格必须被 .tscroll 包裹
+    toc_pages = 0
+    toc_missing_script = []
+    table_pages = 0
+    table_unwrapped = []
+    for f in files:
+        s = read(f)
+        if 'class="page-toc"' in s:
+            toc_pages += 1
+            if "assets/toc.js" not in s:
+                toc_missing_script.append(f)
+        if "<table" in s:
+            table_pages += 1
+            if '<div class="tscroll' not in s:
+                table_unwrapped.append(f)
+
+    print("[17] 阅读层: toc.js=%s 外链=%s 禁用项=%s | 右侧栏 media=%s grid=%s sticky=%s 打印展开=%s/%s | "
+          "带目录页=%d 缺脚本=%d 带表页=%d 未包裹=%d"
+          % (toc_ok, toc_ext, bool(toc_radius or toc_shadow or toc_gradient),
+             rail_media, rail_col, rail_sticky, print_expand, print_static,
+             toc_pages, len(toc_missing_script), table_pages, len(table_unwrapped)))
+
+    if not TOCJS.exists():
+        fail(17, "缺少 wiki/assets/toc.js")
+    if toc_ext:
+        fail(17, "toc.js 引用了外部资源")
+    if toc_radius or toc_shadow or toc_gradient:
+        fail(17, "toc.js 命中禁用项（radius=%d shadow=%d gradient=%d）"
+             % (len(toc_radius), toc_shadow, toc_gradient))
+    if not rail_media:
+        fail(17, "style.css 缺 @media(min-width:1200px) 的右侧目录规则")
+    if not rail_col:
+        fail(17, "style.css 右侧目录未放到 grid-column:2")
+    if not rail_sticky:
+        fail(17, "style.css 右侧目录未设 position:sticky")
+    if not print_expand or not print_static:
+        fail(17, "style.css 打印段未把目录展开为静态列表")
+    if toc_missing_script:
+        fail(17, "%d 个带目录的页面未引入 assets/toc.js" % len(toc_missing_script))
+        for f in toc_missing_script[:3]:
+            print("      ! %s" % rel(f))
+    if table_unwrapped:
+        fail(17, "%d 个含表格的页面未被 .tscroll 包裹" % len(table_unwrapped))
+        for f in table_unwrapped[:3]:
+            print("      ! %s" % rel(f))
+
+
+
+# ---------------- [18] 全文检索分片（PR③） ----------------
+SHARD_DIR = WIKI / "data" / "shards"
+BUDGET_FIRST_SCREEN = 2_500_000
+BUDGET_SHARD_MAX = 1_000_000
+BUDGET_TOTAL = 40_000_000
+
+
+def check_shard_index(files):
+    """[18] 分片全文索引：manifest 与真实文件一致、体积预算不超、零外链。
+
+    体积数字一律从**真实文件**复算，不信任 manifest 自报的数；
+    预算是设计共识 D-5 的硬上限（首屏 ≤2.5MB / 单片 ≤1MB / 总量 ≤40MB）。
+    """
+    manifest_js = SHARD_DIR / "manifest.js"
+    if not manifest_js.exists():
+        print("[18] 全文分片: 缺少 data/shards/manifest.js")
+        fail(18, "缺少 wiki/data/shards/manifest.js")
+        return
+    raw = read(manifest_js).strip()
+    m = re.search(r"window\.SHARD_MANIFEST\s*=\s*(\{.*\})\s*;?\s*$", raw, re.S)
+    if not m:
+        print("[18] 全文分片: manifest.js 结构不可解析")
+        fail(18, "manifest.js 结构不可解析")
+        return
+    try:
+        manifest = json.loads(m.group(1))
+    except Exception as e:
+        print("[18] 全文分片: manifest.js JSON 解析失败 %r" % e)
+        fail(18, "manifest.js JSON 解析失败")
+        return
+
+    shards = manifest.get("shards") or []
+    bad_files = []
+    size_mismatch = []
+    over_shard = []
+    ext = []
+    real_total = 0
+    for s in shards:
+        path = WIKI / (s.get("file") or "")
+        if not path.exists():
+            bad_files.append(s.get("file"))
+            continue
+        size = path.stat().st_size
+        real_total += size
+        if size != s.get("bytes"):
+            size_mismatch.append("%s: manifest=%s 实际=%d" % (s.get("file"), s.get("bytes"), size))
+        if size > BUDGET_SHARD_MAX:
+            over_shard.append("%s=%d B" % (s.get("file"), size))
+        if re.search(r'(?:src|href)\s*=\s*["\']https?://', read(path)):
+            ext.append(s.get("file"))
+
+    first_screen = TITLES_JS.stat().st_size if TITLES_JS.exists() else 0
+    print("[18] 全文分片: %d 片 | 首屏索引 %d B (≤%d) | 单片最大 %d B (≤%d) | 全文合计 %d B (≤%d) | "
+          "缺文件 %d 尺寸不符 %d 超单片 %d 外链 %d"
+          % (len(shards), first_screen, BUDGET_FIRST_SCREEN,
+             max([s.get("bytes") or 0 for s in shards] or [0]), BUDGET_SHARD_MAX,
+             real_total, BUDGET_TOTAL, len(bad_files), len(size_mismatch),
+             len(over_shard), len(ext)))
+
+    if not shards:
+        fail(18, "manifest 里没有分片")
+    if bad_files:
+        fail(18, "%d 个分片文件缺失" % len(bad_files))
+        for f in bad_files[:3]:
+            print("      ! %s" % f)
+    if size_mismatch:
+        fail(18, "%d 个分片的 manifest 字节数与实际不符" % len(size_mismatch))
+        for s in size_mismatch[:3]:
+            print("      ! %s" % s)
+    if first_screen > BUDGET_FIRST_SCREEN:
+        fail(18, "首屏索引 %d B 超过预算 %d B" % (first_screen, BUDGET_FIRST_SCREEN))
+    if over_shard:
+        fail(18, "%d 个分片超过单片预算 %d B" % (len(over_shard), BUDGET_SHARD_MAX))
+        for s in over_shard[:3]:
+            print("      ! %s" % s)
+    if real_total > BUDGET_TOTAL:
+        fail(18, "全文索引合计 %d B 超过预算 %d B" % (real_total, BUDGET_TOTAL))
+    if ext:
+        fail(18, "%d 个分片引用了外部资源" % len(ext))
+
+
 def main():
     print("=== 静态站回归自检（W-4.6-67） ===")
     print("root: %s" % ROOT)
@@ -960,6 +1125,8 @@ def main():
     check_dashboard()
     check_character_panel(files)
     check_metrics()
+    check_reading_layer(files)
+    check_shard_index(files)
     if fails:
         print("RESULT: FAIL  失败项 %d：" % len(fails))
         for f in fails:
