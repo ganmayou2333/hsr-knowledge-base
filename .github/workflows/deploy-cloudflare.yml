@@ -17,6 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
       - name: Sparse clone SRR (icon/ only, pinned commit)
         run: |
           # 图标来自第三方仓库（AGPL-3.0 StarRailRes）。上游不可达时按 ADR-0015 的约定降级：
@@ -37,8 +40,13 @@ jobs:
           fi
       - name: Copy needed icons
         run: python wiki/copy_icons.py
-      - name: Build wiki
-        run: python wiki/build_wiki.py
+      - name: Install build dependencies
+        run: npm ci
+      - name: Build site (five languages)
+        env:
+          # Worker 挂在域名根，没有仓库路径段
+          SITE_BASE: /
+        run: node scripts/build_all_langs.mjs
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

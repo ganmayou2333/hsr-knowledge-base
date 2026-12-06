@@ -42,3 +42,8 @@ StarRailRes-master.bak-*/
 
 # ---- 本地视频素材（G:\BD 主线剧情录像，121 GB，不入库）----
 视频/
+
+# 新生成系统的构建产物与依赖
+node_modules/
+wiki/_content/
+wiki/_site/

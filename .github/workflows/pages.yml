@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.11"}
+      - uses: actions/setup-node@v7
+        with: {node-version: "22"}
       - name: Sparse clone SRR (icon/ only, pinned commit)
         run: |
           # 图标来自第三方仓库（AGPL-3.0 StarRailRes）。上游不可达时按 ADR-0015 的约定降级：
@@ -41,11 +43,20 @@ jobs:
           fi
       - name: Copy needed icons
         run: python wiki/copy_icons.py
-      - name: Build wiki
-        run: python wiki/build_wiki.py
+      - name: Install build dependencies
+        run: npm ci
+      - name: Build site (five languages)
+        run: |
+          for lang in zh_cn zh_tw en_us ja_jp ko_kr; do
+            base="/hsr-knowledge-base/"
+            if [ "$lang" != "zh_cn" ]; then base="/hsr-knowledge-base/$lang/"; fi
+            python wiki/build_site.py --lang "$lang" --build --base "$base" --out-root wiki/_site
+          done
+      - name: Verify built site
+        run: python tools/verify_vitepress_site.py
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: wiki
+          path: wiki/_site
   deploy:
     needs: build
     runs-on: ubuntu-latest

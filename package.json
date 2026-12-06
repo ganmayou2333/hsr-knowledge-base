@@ -1,0 +1,22 @@
+{
+  "name": "hsr-knowledge-base-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0",
+  "description": "《崩坏：星穹铁道》非官方数据知识库站点：VitePress 构建流水线（内容检查 → 死链归零 → Pages 发布）",
+  "scripts": {
+    "site:generate": "python wiki/build_site.py --lang zh_cn",
+    "site:build": "python wiki/build_site.py --lang zh_cn --build",
+    "site:build:all": "node scripts/build_all_langs.mjs",
+    "site:preview": "vitepress preview wiki/_content/zh_cn"
+  },
+  "devDependencies": {
+    "terser": "^5.51.4",
+    "vitepress": "1.6.4"
+  },
+  "overrides": {
+    "vite": "7.3.8",
+    "katex": "^0.19.1"
+  }
+}
