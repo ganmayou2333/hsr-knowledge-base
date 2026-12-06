@@ -360,6 +360,11 @@ def write_config(lang, pages, mapping, base="/"):
         "base": base,
         "cleanUrls": False,
         "ignoreDeadLinks": False,
+        # metaChunk 把站点元数据（页面哈希表与站点数据）抽成共享文件，而不是
+        # 逐页内联。默认每个页面都内联一份全站哈希表：站点 6878 页时每页多约
+        # 380 KB，五语言产物因此达到 GB 级，GitHub Pages 的 1 GB 产物上限与
+        # Cloudflare 的静态资源数量上限都会被顶穿。抽成共享文件后每页只引用它。
+        "metaChunk": True,
         # favicon 与主题色：href 必须带 base，多语言镜像时路径才正确
         "head": [
             ["meta", {"name": "theme-color", "content": "#1f6b5c"}],
