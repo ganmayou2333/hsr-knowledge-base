@@ -360,6 +360,11 @@ def write_config(lang, pages, mapping, base="/"):
         "base": base,
         "cleanUrls": False,
         "ignoreDeadLinks": False,
+        # favicon 与主题色：href 必须带 base，多语言镜像时路径才正确
+        "head": [
+            ["meta", {"name": "theme-color", "content": "#1f6b5c"}],
+            ["link", {"rel": "icon", "type": "image/svg+xml", "href": base + "assets/logo.svg"}],
+        ],
         "vite": {
             # Vite 默认用 esbuild 做 JS 压缩与转译，它会把 >1 MiB 的 chunk 落到临时
             # 文件再删除；实测在部分 Windows 环境下该删除失败（Access is denied），
@@ -377,6 +382,12 @@ def write_config(lang, pages, mapping, base="/"):
             "darkModeSwitchLabel": "深色模式",
         },
     }
+    # 图标与 favicon 随产物走：放到 public/assets/ 下，页面引用时带 base
+    public_assets = BUILD / lang / "public" / "assets"
+    public_assets.mkdir(parents=True, exist_ok=True)
+    logo = THEME / "logo.svg"
+    if logo.exists():
+        shutil.copy2(logo, public_assets / "logo.svg")
     vp = BUILD / lang / ".vitepress"
     vp.mkdir(parents=True, exist_ok=True)
     body = "import {defineConfig} from 'vitepress'\n\nexport default defineConfig(" + json.dumps(config, ensure_ascii=False, indent=2) + ")\n"

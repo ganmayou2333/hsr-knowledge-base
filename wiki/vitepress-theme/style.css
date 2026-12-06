@@ -7,11 +7,64 @@
   --vp-c-brand-soft: rgba(31, 107, 92, 0.12);
 }
 .site-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 600;
   font-size: 14px;
   letter-spacing: 0.02em;
   border-left: 3px solid var(--vp-c-brand-1);
   padding-left: 8px;
+}
+.site-logo {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  color: var(--vp-c-brand-1);
+}
+.site-logo svg {
+  width: 100%;
+  height: 100%;
+}
+/* 页脚：左侧站点版权信息，右侧一行小字的 powered-by 署名（同 MediaWiki 页脚形态） */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 16px 24px 24px;
+  border-top: 1px solid var(--vp-c-divider);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--vp-c-text-2);
+}
+.site-footer-info {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.site-footer-copyright {
+  margin: 0;
+}
+.site-footer-powered {
+  flex: none;
+  margin: 0;
+  font-size: 12px;
+  color: var(--vp-c-text-3);
+}
+.site-footer-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.site-footer-link:hover {
+  color: var(--vp-c-brand-1);
+}
+@media (max-width: 640px) {
+  .site-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 .VPButton {
   border-radius: 0 !important;
